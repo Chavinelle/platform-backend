@@ -1,0 +1,3 @@
+package platform.enums;
+
+public enum JobStatus { BROUILLON, EN_ATTENTE_VALIDATION, PUBLIEE, SUSPENDUE, CLOTUREE, POURVUE, ARCHIVEE }
