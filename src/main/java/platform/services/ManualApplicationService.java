@@ -10,6 +10,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import platform.configs.AppClock;
+import platform.configs.Branding;
 import platform.dto.request.ManualApplicationRequest;
 import platform.dto.response.ManualApplicationResponse;
 import platform.entities.*;
@@ -209,7 +210,7 @@ public class ManualApplicationService {
         return """
                 Bonjour %s,
 
-                %s a enregistré votre candidature au poste « %s » sur sa plateforme de recrutement.
+                %s a enregistré votre candidature au poste « %s » sur %s, sa plateforme de recrutement.
 
                 Pour suivre son avancement et compléter votre profil, créez votre mot de passe :
                 %s
@@ -218,7 +219,7 @@ public class ManualApplicationService {
 
                 Cordialement,
                 L'équipe recrutement de %s""".formatted(
-                c.getFirstName(), companyName(job), job.getTitle(), link, companyName(job), companyName(job));
+                c.getFirstName(), companyName(job), job.getTitle(), Branding.NAME, link, companyName(job), companyName(job));
     }
 
     private String existingAccountMail(CandidateProfile c, Job job) {

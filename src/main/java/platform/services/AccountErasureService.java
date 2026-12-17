@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import platform.configs.AppClock;
+import platform.configs.Branding;
 import platform.dto.response.AdminUserItem;
 import platform.entities.*;
 import platform.enums.*;
@@ -283,10 +284,10 @@ public class AccountErasureService {
         String subject = "Vos données ont été supprimées";
         String body = "Bonjour " + firstName + ",\n\n"
                 + "Conformément à votre droit à l'effacement, votre compte et vos données personnelles ont été supprimés "
-                + "de la plateforme de recrutement : profil, documents, candidatures (contenu), messages et favoris.\n\n"
+                + "de " + Branding.NAME + " : profil, documents, candidatures (contenu), messages et favoris.\n\n"
                 + "Les entreprises auxquelles vous aviez postulé ne voient plus qu'une candidature anonyme « Candidat supprimé ». "
                 + "Cette adresse ne sera plus utilisée : ce message est le dernier que vous recevrez.\n\n"
-                + "L'équipe de la plateforme de recrutement";
+                + Branding.SIGNATURE;
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {

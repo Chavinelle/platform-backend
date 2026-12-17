@@ -30,6 +30,7 @@ import platform.security.CustomUserDetails;
 import platform.services.ApplicationExportService;
 import platform.services.ApplicationStageService;
 import platform.services.ApplicationTriageService;
+import platform.services.CandidateSheetService;
 import platform.services.ManualApplicationService;
 import platform.services.RecruiterApplicationService;
 import platform.storage.FileResponses;
@@ -46,6 +47,7 @@ public class RecruiterApplicationController {
     private final ApplicationTriageService triageService;
     private final ApplicationExportService exportService;
     private final ManualApplicationService manualService;
+    private final CandidateSheetService sheetService;
 
     @GetMapping("/jobs/{jobId}/applications")
     public PageResponse<RecruiterApplicationItem> list(@AuthenticationPrincipal CustomUserDetails u,
@@ -121,6 +123,13 @@ public class RecruiterApplicationController {
         return stageService.move(Actor.of(u), id, request);
     }
 
+    /** Rouvre une candidature rejetée : retour à l'étape où elle était avant le rejet (motif obligatoire). */
+    @PostMapping("/applications/{id}/reopen")
+    public RecruiterApplicationDetail reopen(@AuthenticationPrincipal CustomUserDetails u, @PathVariable Long id,
+                                             @Valid @RequestBody platform.dto.request.ReopenRequest request) {
+        return stageService.reopen(Actor.of(u), id, request.reason());
+    }
+
     /** Message de rejet par défaut, à afficher (et modifier) avant de rejeter. */
     @GetMapping("/applications/{id}/rejection-message")
     public CandidateMessageResponse rejectionMessage(@AuthenticationPrincipal CustomUserDetails u, @PathVariable Long id) {
@@ -143,6 +152,13 @@ public class RecruiterApplicationController {
     @GetMapping("/application-tags")
     public List<String> tagSuggestions(@AuthenticationPrincipal CustomUserDetails u) {
         return triageService.suggestions(Actor.of(u));
+    }
+
+    /** « Fiche candidat » en PDF : candidature et profil complet (utile sans CV). */
+    @GetMapping("/applications/{id}/sheet")
+    public ResponseEntity<Resource> sheet(@AuthenticationPrincipal CustomUserDetails u, @PathVariable Long id,
+                                          @RequestParam(defaultValue = "false") boolean inline) {
+        return FileResponses.of(sheetService.sheet(Actor.of(u), id), inline);
     }
 
     /** {@code inline=true} : affichage dans l'aperçu intégré au lieu d'un téléchargement. */

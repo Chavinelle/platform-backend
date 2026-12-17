@@ -1,0 +1,159 @@
+# Descriptions des endpoints sans commentaire Javadoc (lues par generate_api_md.py). Format : VERBE<TAB>chemin<TAB>description
+GET	/api/admin/companies	Liste des entreprises (recherche, filtre par statut, pagination)
+GET	/api/admin/companies/{id}	Fiche d'une entreprise : informations, membres, offres, historique des décisions
+GET	/api/admin/referentials/{kind}	Valeurs d'un référentiel (secteurs, compétences, villes…) avec leur nombre d'utilisations
+POST	/api/admin/referentials/{kind}	Ajouter une valeur à un référentiel
+POST	/api/admin/referentials/{kind}/merge	Fusionner des doublons dans une valeur unique (données existantes mises à jour)
+PUT	/api/admin/referentials/{kind}/{id}	Renommer une valeur de référentiel
+POST	/api/admin/referentials/{kind}/{id}/archive	Archiver une valeur (plus proposée, données conservées)
+POST	/api/admin/referentials/{kind}/{id}/restore	Réactiver une valeur archivée
+GET	/api/admin/users	Liste des comptes (recherche, rôle, statut, pagination)
+PUT	/api/admin/users/{id}/status	Suspendre, fermer ou réactiver un compte (motif facultatif, e-mail à la personne)
+POST	/api/auth/forgot-password	Demander un code de réinitialisation du mot de passe par e-mail (réponse identique que le compte existe ou non)
+POST	/api/auth/invitations/accept	Accepter une invitation à rejoindre une entreprise et créer son compte
+GET	/api/auth/invitations/{token}	Aperçu d'une invitation (entreprise, rôle, validité)
+POST	/api/auth/login	Connexion : renvoie le jeton JWT ; verrouillage temporaire après plusieurs échecs ; journalisée
+POST	/api/auth/logout	Déconnexion
+POST	/api/auth/register/candidate	Inscription d'un candidat (acceptation des conditions obligatoire) ; code de vérification envoyé par e-mail
+POST	/api/auth/register/company	Inscription d'une entreprise et de son administrateur ; en attente de validation (RG4)
+POST	/api/auth/resend-verification	Renvoyer le code de vérification de l'adresse e-mail
+POST	/api/auth/reset-password	Choisir un nouveau mot de passe avec le code reçu
+POST	/api/auth/verify-email	Valider l'adresse e-mail avec le code reçu
+GET	/api/candidate/applications	Mes candidatures (filtre par statut, pagination)
+GET	/api/candidate/applications/{id}	Détail d'une de mes candidatures : étape, historique visible, réponses ; jamais de donnée interne (RG7)
+GET	/api/candidate/applications/{id}/documents/{documentId}/download	Télécharger un document joint à ma candidature
+GET	/api/candidate/applications/{id}/interviews	Entretiens de ma candidature
+GET	/api/candidate/applications/{id}/messages	Fil de messages avec l'entreprise (marqué comme lu)
+POST	/api/candidate/applications/{id}/messages	Envoyer un message au recruteur
+POST	/api/candidate/applications/{id}/withdraw	Retirer ma candidature (avant décision)
+GET	/api/candidate/dashboard	Tableau de bord du candidat : candidatures par statut, entretiens à venir, tests à passer, messages non lus
+GET	/api/candidate/documents	Mes documents (CV, lettres, diplômes…)
+POST	/api/candidate/documents	Déposer un document (PDF, DOCX, images ; type et taille contrôlés)
+DELETE	/api/candidate/documents/{id}	Supprimer un document
+PUT	/api/candidate/documents/{id}/default	Choisir le CV par défaut
+GET	/api/candidate/documents/{id}/download	Télécharger un de mes documents
+GET	/api/candidate/educations	Mes formations
+POST	/api/candidate/educations	Ajouter une formation
+DELETE	/api/candidate/educations/{id}	Supprimer une formation
+PUT	/api/candidate/educations/{id}	Modifier une formation
+GET	/api/candidate/experiences	Mes expériences professionnelles
+POST	/api/candidate/experiences	Ajouter une expérience
+DELETE	/api/candidate/experiences/{id}	Supprimer une expérience
+PUT	/api/candidate/experiences/{id}	Modifier une expérience
+GET	/api/candidate/interviews	Mon agenda d'entretiens (toutes candidatures)
+GET	/api/candidate/jobs/{jobId}/application-form	Formulaire de candidature : questions de présélection, documents proposés, candidature déjà envoyée ou non
+POST	/api/candidate/jobs/{jobId}/applications	Postuler (une seule fois par offre, RG1 ; offre ouverte, RG2) ; accusé de réception par e-mail
+GET	/api/candidate/languages	Mes langues
+POST	/api/candidate/languages	Ajouter une langue
+DELETE	/api/candidate/languages/{id}	Supprimer une langue
+PUT	/api/candidate/languages/{id}	Modifier une langue
+GET	/api/candidate/profile	Mon profil
+PUT	/api/candidate/profile	Modifier mon profil (coordonnées, résumé, liens, préférences)
+GET	/api/candidate/profile/completion	Taux de complétion du profil et éléments manquants
+DELETE	/api/candidate/profile/photo	Supprimer ma photo
+GET	/api/candidate/profile/photo	Ma photo de profil
+PUT	/api/candidate/profile/photo	Déposer ma photo de profil
+PUT	/api/candidate/profile/visibility	Visibilité du profil : privé, entreprises où j'ai postulé, public
+GET	/api/candidate/saved-jobs	Mes offres favorites
+GET	/api/candidate/saved-jobs/ids	Identifiants de mes favoris (affichage des cœurs)
+DELETE	/api/candidate/saved-jobs/{jobId}	Retirer une offre des favoris
+PUT	/api/candidate/saved-jobs/{jobId}	Ajouter une offre aux favoris
+GET	/api/candidate/skills	Mes compétences
+POST	/api/candidate/skills	Ajouter une compétence
+DELETE	/api/candidate/skills/{id}	Supprimer une compétence
+PUT	/api/candidate/skills/{id}	Modifier une compétence
+GET	/api/candidate/talent-pools	Viviers d'entreprises où figure mon profil (je peux m'en retirer)
+POST	/api/company/applications/{applicationId}/evaluations	Commencer une évaluation (brouillon) avec une grille
+DELETE	/api/company/applications/{applicationId}/evaluations/{evaluationId}	Supprimer mon brouillon d'évaluation
+PUT	/api/company/applications/{applicationId}/evaluations/{evaluationId}	Enregistrer mon brouillon d'évaluation
+GET	/api/company/applications/{applicationId}/interviews	Entretiens d'une candidature
+POST	/api/company/applications/{applicationId}/interviews/{interviewId}/cancel	Annuler un entretien (motif interne, candidat et participants prévenus, .ics d'annulation)
+GET	/api/company/applications/{applicationId}/notes	Notes internes d'une candidature (jamais visibles du candidat, RG7)
+POST	/api/company/applications/{applicationId}/notes	Ajouter une note interne, avec mentions de collègues (@)
+DELETE	/api/company/applications/{applicationId}/notes/{noteId}	Supprimer ma note
+PUT	/api/company/applications/{applicationId}/notes/{noteId}	Modifier ma note
+GET	/api/company/applications/{applicationId}/tests	Tests envoyés pour une candidature et leurs résultats
+GET	/api/company/applications/{id}	Fiche complète d'une candidature (profil, documents, réponses, historique)
+GET	/api/company/applications/{id}/messages	Fil de messages avec le candidat
+POST	/api/company/applications/{id}/messages	Envoyer un message au candidat
+PUT	/api/company/applications/{id}/rating	Noter la candidature (1 à 5 étoiles)
+PUT	/api/company/applications/{id}/stage	Changer d'étape (historisé, RG5 ; rejet avec message au candidat, RG6)
+PUT	/api/company/applications/{id}/tags	Étiquettes de la candidature
+DELETE	/api/company/banner	Supprimer la bannière de l'entreprise
+GET	/api/company/banner	Bannière de l'entreprise
+PUT	/api/company/banner	Déposer la bannière de l'entreprise
+GET	/api/company/departments	Départements de l'entreprise
+POST	/api/company/departments	Créer un département
+DELETE	/api/company/departments/{id}	Supprimer un département
+PUT	/api/company/departments/{id}	Renommer un département
+GET	/api/company/email-templates	Modèles d'e-mails (personnalisés ou par défaut) et leurs variables
+PUT	/api/company/email-templates/{type}	Personnaliser un modèle d'e-mail (variables vérifiées)
+GET	/api/company/evaluation-templates	Grilles d'évaluation de l'entreprise
+POST	/api/company/evaluation-templates	Créer une grille d'évaluation (critères pondérés)
+GET	/api/company/evaluation-templates/{id}	Détail d'une grille d'évaluation
+POST	/api/company/evaluation-templates/{id}/default	Définir la grille par défaut
+POST	/api/company/evaluation-templates/{id}/restore	Réactiver une grille archivée
+GET	/api/company/interviews/members	Membres de l'équipe dont on peut afficher l'agenda
+GET	/api/company/invitations	Invitations en cours
+POST	/api/company/invitations	Inviter un collaborateur par e-mail avec un rôle
+DELETE	/api/company/invitations/{id}	Annuler une invitation
+POST	/api/company/invitations/{id}/resend	Renvoyer une invitation
+GET	/api/company/jobs	Offres de l'entreprise (recherche, statut, pagination)
+POST	/api/company/jobs	Créer une offre (brouillon) ; son pipeline est copié du modèle de l'entreprise
+DELETE	/api/company/jobs/{id}	Supprimer une offre en brouillon
+GET	/api/company/jobs/{id}	Détail d'une offre et ses compteurs
+PUT	/api/company/jobs/{id}	Modifier une offre
+POST	/api/company/jobs/{id}/duplicate	Dupliquer une offre (ou créer depuis un modèle)
+PUT	/api/company/jobs/{id}/status	Changer le statut d'une offre (publication réservée aux entreprises validées, RG4)
+GET	/api/company/jobs/{jobId}/applications	Candidatures d'une offre (recherche, filtres, tri, pagination ; RG3)
+POST	/api/company/jobs/{jobId}/applications/bulk-message/preview	Aperçu d'un message groupé avant envoi
+GET	/api/company/jobs/{jobId}/board	Vue Kanban : candidatures par étape
+GET	/api/company/jobs/{jobId}/pipeline	Étapes du pipeline de l'offre
+PUT	/api/company/jobs/{jobId}/pipeline	Modifier les étapes du pipeline de l'offre
+GET	/api/company/jobs/{jobId}/questions	Questions de présélection de l'offre
+PUT	/api/company/jobs/{jobId}/questions	Remplacer les questions de présélection (éliminatoires ou non)
+DELETE	/api/company/logo	Supprimer le logo de l'entreprise
+GET	/api/company/logo	Logo de l'entreprise
+PUT	/api/company/logo	Déposer le logo de l'entreprise
+GET	/api/company/members	Membres de l'équipe
+DELETE	/api/company/members/{userId}	Désactiver un membre de l'équipe
+PUT	/api/company/members/{userId}/role	Changer le rôle d'un membre
+GET	/api/company/pipeline	Pipeline modèle de l'entreprise
+PUT	/api/company/pipeline	Modifier le pipeline modèle (créer, renommer, réordonner, supprimer des étapes)
+GET	/api/company/profile	Profil de l'entreprise
+PUT	/api/company/profile	Modifier le profil de l'entreprise
+GET	/api/company/talent-lists	Listes du vivier
+POST	/api/company/talent-lists	Créer une liste dans le vivier
+DELETE	/api/company/talent-lists/{listId}	Supprimer une liste
+DELETE	/api/company/talent-lists/{listId}/members/{entryId}	Retirer un profil d'une liste
+PUT	/api/company/talent-lists/{listId}/members/{entryId}	Ajouter un profil à une liste
+GET	/api/company/talent-pool	Rechercher dans le vivier (compétences, étiquettes, liste)
+GET	/api/company/talent-pool/tags	Étiquettes utilisées dans le vivier
+DELETE	/api/company/talent-pool/{entryId}	Retirer un profil du vivier
+PUT	/api/company/talent-pool/{entryId}	Modifier la note et les étiquettes d'un profil du vivier
+GET	/api/company/test-questions	Banque de questions (recherche, catégorie, type)
+POST	/api/company/test-questions	Créer une question (QCM, texte, code)
+GET	/api/company/test-questions/categories	Catégories de questions utilisées
+GET	/api/company/test-questions/{id}	Détail d'une question
+POST	/api/company/test-questions/{id}/duplicate	Dupliquer une question
+POST	/api/company/test-questions/{id}/restore	Réactiver une question archivée
+GET	/api/company/tests	Tests en ligne de l'entreprise
+POST	/api/company/tests	Créer un test (questions, durée)
+GET	/api/company/tests/{id}	Détail d'un test
+POST	/api/company/tests/{id}/duplicate	Dupliquer un test
+POST	/api/company/tests/{id}/restore	Réactiver un test archivé
+GET	/api/me	Utilisateur connecté (identifiant, e-mail, rôle)
+GET	/api/notifications	Mes notifications (pagination, non lues seulement en option)
+GET	/api/notifications/preferences	Mes préférences de notification (application, e-mail)
+PUT	/api/notifications/preferences	Modifier mes préférences de notification
+POST	/api/notifications/read-all	Tout marquer comme lu
+POST	/api/notifications/{id}/read	Marquer une notification comme lue
+GET	/api/public/companies/{id}	Page publique d'une entreprise et ses offres publiées
+GET	/api/public/companies/{id}/banner	Bannière publique d'une entreprise
+GET	/api/public/companies/{id}/logo	Logo public d'une entreprise
+GET	/api/public/jobs	Recherche d'offres publiées (mots-clés, filtres, tri, pagination)
+GET	/api/public/jobs/filters	Valeurs disponibles pour les filtres de recherche
+GET	/api/public/jobs/{id}	Détail public d'une offre (compte une vue)
+POST	/api/public/jobs/{id}/reports	Signaler une offre (limité par adresse IP, conservée sous forme d'empreinte)
+GET	/api/public/tests/{token}	Consulter un test reçu par lien personnel (sans connexion)
+POST	/api/public/tests/{token}/submit	Remettre le test (correction automatique des QCM)

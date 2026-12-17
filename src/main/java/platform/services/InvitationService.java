@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import platform.configs.Branding;
 import platform.dto.request.AcceptInvitationRequest;
 import platform.dto.request.InviteMemberRequest;
 import platform.dto.response.InvitationPreviewResponse;
@@ -188,9 +189,9 @@ public class InvitationService {
         String link = frontendUrl + "/invitation?token=" + token;
         emailService.send(inv.getEmail(),
                 "Invitation à rejoindre " + company.getName(),
-                "Vous êtes invité(e) à rejoindre " + company.getName() + " en tant que "
+                "Vous êtes invité(e) à rejoindre " + company.getName() + " sur " + Branding.NAME + " en tant que "
                         + inv.getRole().getName() + ".\n\nCréez votre compte avec ce lien :\n" + link
-                        + "\n\nCe lien expire dans " + expirationDays + " jours.");
+                        + "\n\nCe lien expire dans " + expirationDays + " jours.\n\n" + Branding.SIGNATURE);
     }
 
     /** Une invitation en attente dont la date est dépassée est considérée comme expirée. */

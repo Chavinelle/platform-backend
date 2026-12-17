@@ -13,4 +13,6 @@ public record JobSummaryResponse(
         LocalDateTime publishedAt, boolean scheduled, int viewsCount,
         String createdByName, LocalDateTime updatedAt,
         boolean editable, List<JobStatus> allowedTransitions,
-        LocalDateTime moderatedAt, String moderationReason) {}
+        LocalDateTime moderatedAt, String moderationReason,
+        /** Le membre connecté peut ouvrir les candidatures (faux pour un manager non assigné à l'offre). */
+        boolean applicationsVisible) {}

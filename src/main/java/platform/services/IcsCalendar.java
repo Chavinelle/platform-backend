@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import platform.configs.Branding;
 
 /**
  * Fichier d'agenda iCalendar (RFC 5545) pour Google Agenda, Outlook, Apple Calendar…
@@ -30,7 +31,7 @@ public final class IcsCalendar {
         StringBuilder sb = new StringBuilder();
         line(sb, "BEGIN:VCALENDAR");
         line(sb, "VERSION:2.0");
-        line(sb, "PRODID:-//Plateforme de recrutement//Entretiens//FR");
+        line(sb, "PRODID:-//" + Branding.NAME + "//Entretiens//FR");
         line(sb, "CALSCALE:GREGORIAN");
         line(sb, "METHOD:PUBLISH");
         line(sb, "BEGIN:VEVENT");

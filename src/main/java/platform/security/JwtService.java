@@ -44,6 +44,11 @@ public class JwtService {
         return parse(token).getSubject();
     }
 
+    /** Date d'émission du jeton (précision : la seconde). */
+    public Date extractIssuedAt(String token) {
+        return parse(token).getIssuedAt();
+    }
+
     public boolean isTokenValid(String token) {
         try {
             parse(token);

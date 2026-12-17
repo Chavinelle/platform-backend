@@ -126,25 +126,38 @@ public class AuthService {
     }
 
     private LoginResponse authenticate(String email, LoginRequest req) {
-        User user = userRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new BadCredentialsException("E-mail ou mot de passe incorrect"));
+        User user = userRepository.findByEmailIgnoreCase(email).orElse(null);
+        if (user == null) {
+            // même temps de réponse qu'un compte existant (hachage calculé quand même)
+            passwordEncoder.matches(req.password(), dummyHash());
+            throw new BadCredentialsException("E-mail ou mot de passe incorrect");
+        }
+
+        // Le mot de passe est vérifié en premier : sans lui, la réponse est toujours la même
+        // (« incorrect »), qu'il s'agisse d'un compte inconnu, verrouillé, suspendu ou non vérifié.
+        // On ne peut donc pas savoir qu'un compte existe ni dans quel état il est sans connaître son mot de passe.
+        boolean passwordOk = passwordEncoder.matches(req.password(), user.getPasswordHash());
 
         // Compte verrouillé ?
         if (user.getLockedUntil() != null) {
             if (user.getLockedUntil().isAfter(LocalDateTime.now())) {
+                if (!passwordOk) {
+                    // pendant le verrouillage, les essais ne sont plus comptés (le verrou n'est pas prolongé)
+                    throw new BadCredentialsException("E-mail ou mot de passe incorrect");
+                }
                 throw new LockedException("Compte temporairement verrouillé. Réessayez plus tard.");
             }
             user.setLockedUntil(null);            // le verrouillage est expiré
             user.setFailedLoginAttempts(0);
         }
 
-        if (user.getStatus() != UserStatus.ACTIF) {
-            throw new DisabledException("Ce compte est désactivé ou suspendu");
-        }
-
-        if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
+        if (!passwordOk) {
             registerFailedAttempt(user);
             throw new BadCredentialsException("E-mail ou mot de passe incorrect");
+        }
+
+        if (user.getStatus() != UserStatus.ACTIF) {
+            throw new DisabledException("Ce compte est désactivé ou suspendu");
         }
 
         if (!user.isEmailVerified()) {
@@ -164,11 +177,34 @@ public class AuthService {
         user.setFailedLoginAttempts(0);
         user.setLockedUntil(null);
         userRepository.save(user);
+        return loginResponse(user);
+    }
 
+    /**
+     * Renouvelle le jeton d'un utilisateur déjà authentifié (session glissante) : tant qu'il utilise
+     * l'application, sa session ne s'interrompt pas. La réponse donne aussi son rôle actuel, pour que
+     * l'interface suive un changement de rôle fait entre-temps par l'administrateur de l'entreprise.
+     */
+    @Transactional(readOnly = true)
+    public LoginResponse refresh(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BadCredentialsException("Session expirée"));
+        return loginResponse(user);
+    }
+
+    private LoginResponse loginResponse(User user) {
         return new LoginResponse(
                 jwtService.generateToken(user), "Bearer", jwtService.getExpirationMs(),
                 user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(),
                 user.getRole().getName());
+    }
+
+    private volatile String dummyHash;
+
+    /** Hachage factice, calculé une fois, pour les e-mails inconnus. */
+    private String dummyHash() {
+        if (dummyHash == null) dummyHash = passwordEncoder.encode("compte-inexistant");
+        return dummyHash;
     }
 
     private void registerFailedAttempt(User user) {

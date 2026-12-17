@@ -1,7 +1,6 @@
 package platform.controllers;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,11 +20,4 @@ public class UserController {
                 "email", principal.getUsername(),
                 "role", principal.getAuthorities().iterator().next().getAuthority()));
     }
-
-    // Endpoint de test réservé aux recruteurs (à supprimer ensuite)
-    //@GetMapping("/test/recruteur")
-    //@PreAuthorize("hasAnyRole('RECRUTEUR','ADMIN_ENTREPRISE')")
-    //public ResponseEntity<String> recruteurOnly() {
-    //  return ResponseEntity.ok("Accès recruteur OK");
-    //}
 }

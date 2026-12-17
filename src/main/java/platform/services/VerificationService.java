@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import platform.configs.Branding;
 import platform.entities.User;
 import platform.entities.VerificationCode;
 import platform.enums.CodePurpose;
@@ -39,8 +40,8 @@ public class VerificationService {
     @Transactional
     public void sendEmailVerificationCode(User user) {
         issueCode(user, CodePurpose.EMAIL_VERIFICATION,
-                "Votre code de vérification",
-                "Votre code de vérification est : %s\nIl expire dans " + expirationMinutes + " minutes.");
+                "Votre code de vérification " + Branding.NAME,
+                "Votre code de vérification est : %s\nIl expire dans " + expirationMinutes + " minutes.\n\n" + Branding.SIGNATURE);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
@@ -69,9 +70,9 @@ public class VerificationService {
         userRepository.findByEmailIgnoreCase(email.trim()).ifPresent(user -> {
             checkResendDelay(user, CodePurpose.PASSWORD_RESET);
             issueCode(user, CodePurpose.PASSWORD_RESET,
-                    "Réinitialisation de votre mot de passe",
+                    "Réinitialisation de votre mot de passe " + Branding.NAME,
                     "Votre code de réinitialisation est : %s\nIl expire dans " + expirationMinutes
-                            + " minutes.\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.");
+                            + " minutes.\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n\n" + Branding.SIGNATURE);
         });
         // Réponse identique que le compte existe ou non
     }
@@ -84,6 +85,8 @@ public class VerificationService {
         checkAndConsumeCode(user, CodePurpose.PASSWORD_RESET, code);
 
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        // les sessions ouvertes avec l'ancien mot de passe sont fermées (jetons émis avant cette date refusés)
+        user.setPasswordChangedAt(java.time.LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
         // un reset réussi débloque aussi le compte
         user.setFailedLoginAttempts(0);
         user.setLockedUntil(null);

@@ -285,7 +285,8 @@ public class JobService {
                 j.getContractType(), j.getCity(), j.getCountry(), j.getStatus(), j.getDeadline(),
                 j.getPublishedAt(), isScheduled(j), j.getViewsCount(),
                 fullName(j.getCreatedBy()), j.getUpdatedAt(),
-                canEdit(actor, j), transitions, j.getModeratedAt(), j.getModerationReason());
+                canEdit(actor, j), transitions, j.getModeratedAt(), j.getModerationReason(),
+                RecruiterApplicationService.visibleTo(actor, j));
     }
 
     private JobDetailResponse toDetail(Job j, Actor actor) {

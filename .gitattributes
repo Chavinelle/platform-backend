@@ -1,0 +1,2 @@
+# Les scripts shell gardent des fins de ligne LF (sinon bash échoue sous Windows après un clone)
+*.sh text eol=lf

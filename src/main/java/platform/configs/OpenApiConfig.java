@@ -24,7 +24,7 @@ public class OpenApiConfig {
     OpenAPI platformOpenApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("Plateforme de recrutement : API")
+                        .title(Branding.NAME + " : API de la plateforme de recrutement")
                         .version("1.0")
                         .description("""
                                 API REST de la plateforme de gestion des candidatures (projet de fin d'études, IFRI).

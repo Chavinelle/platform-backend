@@ -41,6 +41,8 @@ public class User {
     private boolean emailVerified = false;
     private int failedLoginAttempts = 0;
     private LocalDateTime lockedUntil;
+    /** Dernier changement de mot de passe : les jetons émis avant sont refusés (sessions fermées). */
+    private LocalDateTime passwordChangedAt;
     /** Acceptation des conditions d'utilisation et de la politique de confidentialité (inscription). */
     private LocalDateTime termsAcceptedAt;
     private LocalDateTime erasedAt;          // droit à l'effacement (11.8) : données personnelles supprimées

@@ -1,5 +1,6 @@
 package platform.services;
 
+import platform.configs.Branding;
 import platform.enums.AuditAction;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -108,7 +109,7 @@ public class ModerationService {
         userRepository.findByCompanyIdOrderByCreatedAtAsc(job.getCompany().getId()).stream()
                 .filter(u -> "ADMIN_ENTREPRISE".equals(u.getRole().getName()))
                 .forEach(u -> to.add(u.getEmail()));
-        String body = "Bonjour,\n\n" + text + "\n\nL'équipe de la plateforme de recrutement";
+        String body = "Bonjour,\n\n" + text + "\n\n" + Branding.SIGNATURE;
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {

@@ -1,5 +1,6 @@
 package platform.services;
 
+import platform.configs.Branding;
 import platform.enums.AuditAction;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -112,7 +113,7 @@ public class AdminUserService {
             case SUSPENDU -> "Votre compte a été suspendu par l'administrateur de la plateforme.";
             case DESACTIVE -> "Votre compte a été fermé par l'administrateur de la plateforme.";
         } + (reason == null || to == UserStatus.ACTIF ? "" : "\n\nMotif : " + reason);
-        String body = "Bonjour " + u.getFirstName() + ",\n\n" + text + "\n\nL'équipe de la plateforme de recrutement";
+        String body = "Bonjour " + u.getFirstName() + ",\n\n" + text + "\n\n" + Branding.SIGNATURE;
         String to_ = u.getEmail();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override

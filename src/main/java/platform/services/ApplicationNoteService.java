@@ -90,7 +90,7 @@ public class ApplicationNoteService {
         notifications.notify(NotificationType.MENTION, fresh, actor.userId(),
                 fullName(author) + " vous a mentionné(e) dans une note",
                 "Candidature de " + NotificationService.candidateName(a) + " – « " + a.getJob().getTitle() + " »",
-                NotificationService.companyLink(a), null);
+                NotificationService.companyLink(a) + "?onglet=notes", null);       // ouvre directement l'onglet « Notes »
     }
 
     /**

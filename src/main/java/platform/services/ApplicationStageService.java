@@ -55,11 +55,32 @@ public class ApplicationStageService {
         }
 
         PipelineStage to = stageOf(a.getJob(), req.stageId());
-        String reason = requireReason(to, req.reason());
-        String problem = whyNotMovable(a, to);
-        if (problem != null) throw new BusinessException(problem);
+        StageTransitions.Move move = StageTransitions.check(a, stagesOf(a.getJob()), to);
+        String reason = requireReason(move, req.reason());
 
-        apply(actor, a, to, reason, messageFor(a.getJob(), to, req.notifyCandidate(), req.candidateMessage()));
+        apply(actor, a, to, move.kind(), reason, messageFor(a.getJob(), to, req.notifyCandidate(), req.candidateMessage()));
+        return applications.get(actor, applicationId);
+    }
+
+    /**
+     * Rouvre une candidature rejetée : elle revient à l'étape où elle était avant le rejet (motif obligatoire).
+     * Le candidat n'est pas prévenu automatiquement : le recruteur peut lui écrire par la messagerie.
+     */
+    @Transactional
+    public RecruiterApplicationDetail reopen(Actor actor, Long applicationId, String rawReason) {
+        ensureCanManage(actor);
+        Application a = applications.findApplication(actor, applicationId);
+        String before = historyRepository.findByApplicationIdOrderByCreatedAtAsc(a.getId()).stream()
+                .filter(h -> h.getToStatus() == ApplicationStatus.REJETEE)
+                .reduce((first, second) -> second)                       // le dernier rejet
+                .map(ApplicationHistory::getFromStageName)
+                .orElse(null);
+        PipelineStage to = StageTransitions.reopenTarget(a, stagesOf(a.getJob()), before);
+        String reason = rawReason == null || rawReason.isBlank() ? null : rawReason.trim();
+        if (reason == null) {
+            throw new BusinessException("Indiquez pourquoi la candidature est rouverte");
+        }
+        apply(actor, a, to, StageTransitions.Kind.REOPEN, "Candidature rouverte : " + reason, null);
         return applications.get(actor, applicationId);
     }
 
@@ -80,7 +101,11 @@ public class ApplicationStageService {
         ensureCanManage(actor);
         Job job = applications.findJob(actor, jobId);
         PipelineStage to = stageOf(job, req.stageId());
-        String reason = requireReason(to, req.reason());
+        List<PipelineStage> stages = stagesOf(job);
+        String reason = req.reason() == null || req.reason().isBlank() ? null : req.reason().trim();
+        if (to.getKind() == StageKind.REJET && reason == null) {
+            throw new BusinessException("Indiquez le motif du rejet");
+        }
         String message = messageFor(job, to, req.notifyCandidate(), req.candidateMessage());
 
         List<Long> ids = req.applicationIds().stream().distinct().toList();
@@ -96,12 +121,20 @@ public class ApplicationStageService {
                 failures.add(new BulkMoveResponse.Failure(id, null, "Candidature introuvable pour cette offre"));
                 continue;
             }
-            String problem = whyNotMovable(a, to);
+            // chaque candidature suit les règles du pipeline depuis l'étape où elle se trouve
+            String problem;
+            StageTransitions.Move move = null;
+            try {
+                move = StageTransitions.check(a, stages, to);
+                problem = move.reasonRequired() && reason == null ? "Motif obligatoire pour revenir en arrière" : null;
+            } catch (BusinessException e) {
+                problem = e.getMessage();
+            }
             if (problem != null) {
                 failures.add(new BulkMoveResponse.Failure(id, candidateName(a), problem));
                 continue;
             }
-            apply(actor, a, to, reason, message);
+            apply(actor, a, to, move.kind(), reason, message);
             moved++;
         }
         return new BulkMoveResponse(moved, failures);
@@ -126,23 +159,18 @@ public class ApplicationStageService {
                 .orElseThrow(() -> new BusinessException("Cette étape ne fait pas partie du pipeline de l'offre"));
     }
 
-    private static String requireReason(PipelineStage to, String raw) {
+    private static String requireReason(StageTransitions.Move move, String raw) {
         String reason = raw == null || raw.isBlank() ? null : raw.trim();
-        if (to.getKind() == StageKind.REJET && reason == null) {
-            throw new BusinessException("Indiquez le motif du rejet");
+        if (move.reasonRequired() && reason == null) {
+            throw new BusinessException(move.kind() == StageTransitions.Kind.REJECT
+                    ? "Indiquez le motif du rejet"
+                    : "Indiquez pourquoi la candidature revient à l'étape précédente");
         }
         return reason;
     }
 
-    /** null si la candidature peut être déplacée vers cette étape, sinon la raison du refus. */
-    private static String whyNotMovable(Application a, PipelineStage to) {
-        if (a.getStatus() == ApplicationStatus.RETIREE) {
-            return "Le candidat a retiré sa candidature : elle ne peut plus être déplacée";
-        }
-        if (a.getStage() != null && Objects.equals(a.getStage().getId(), to.getId())) {
-            return "La candidature est déjà à l'étape « " + to.getName() + " »";
-        }
-        return null;
+    private List<PipelineStage> stagesOf(Job job) {
+        return stageRepository.findByJobIdOrderBySortOrderAsc(job.getId());
     }
 
     /** RG6 : un rejet prévient le candidat, sauf si le recruteur le désactive explicitement. */
@@ -151,7 +179,8 @@ public class ApplicationStageService {
         return custom == null || custom.isBlank() ? rejectionMessages.defaultBody(job) : custom.trim();
     }
 
-    private void apply(Actor actor, Application a, PipelineStage to, String reason, String messageTemplate) {
+    private void apply(Actor actor, Application a, PipelineStage to, StageTransitions.Kind kind, String reason,
+                       String messageTemplate) {
         PipelineStage from = a.getStage();
         String candidateMessage = messageTemplate == null ? null : rejectionMessages.render(messageTemplate, a);
 
@@ -174,7 +203,7 @@ public class ApplicationStageService {
             audit.record(AuditAction.CANDIDATURE_REJET, "APPLICATION", a.getId(), a.getJob().getCompany().getId(),
                     "Offre n° " + a.getJob().getId() + (messageTemplate == null ? ", sans message au candidat" : ", candidat prévenu"));
         }
-        notifyCandidate(actor, a, to, toStatus, messageTemplate != null);
+        notifyCandidate(actor, a, to, kind, toStatus, messageTemplate != null);
 
         if (candidateMessage != null) {
             rejectionMessages.sendAfterCommit(a, candidateMessage);
@@ -184,14 +213,20 @@ public class ApplicationStageService {
     /**
      * Le candidat voit déjà le nom des étapes dans son historique. Un rejet sans message (désactivé
      * explicitement par le recruteur, RG6) ne le notifie pas non plus dans l'application.
+     * Une réouverture n'est pas notifiée automatiquement : le recruteur écrit au candidat par la messagerie.
+     * Un retour à l'étape précédente n'est pas présenté comme une avancée.
      */
-    private void notifyCandidate(Actor actor, Application a, PipelineStage to, ApplicationStatus status, boolean rejectionMessage) {
+    private void notifyCandidate(Actor actor, Application a, PipelineStage to, StageTransitions.Kind kind,
+                                 ApplicationStatus status, boolean rejectionMessage) {
+        if (kind == StageTransitions.Kind.REOPEN) return;
         if (status == ApplicationStatus.REJETEE && !rejectionMessage) return;
         String job = a.getJob().getTitle();
         String title = switch (status) {
             case REJETEE -> "Votre candidature n'a pas été retenue";
             case EMBAUCHEE -> "Bonne nouvelle pour votre candidature";
-            default -> "Votre candidature avance";
+            default -> kind == StageTransitions.Kind.BACK
+                    ? "Votre candidature a changé d'étape"
+                    : "Votre candidature avance";
         };
         String body = status == ApplicationStatus.REJETEE
                 ? "Poste « " + job + " ». Consultez le message de l'entreprise."

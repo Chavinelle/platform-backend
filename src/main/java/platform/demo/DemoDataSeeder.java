@@ -1,13 +1,11 @@
 package platform.demo;
 
+import platform.configs.Branding;
+import platform.services.CandidateSheetPdf;
+
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -23,8 +21,6 @@ import platform.services.PipelineService;
 import platform.storage.FileKind;
 import platform.storage.FileStorageService;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -66,6 +62,8 @@ public class DemoDataSeeder implements ApplicationRunner {
     private LocalDateTime now;
     private String passwordHash;
     private final Map<String, Role> roles = new HashMap<>();
+    /** CV complet de chaque candidat : déposé sur son profil et joint, à l'identique, à ses candidatures. */
+    private final Map<CandidateProfile, byte[]> cvOf = new HashMap<>();
     private int slot;
 
     /** Ramène un horaire entre 9 h et 17 h, le même jour (entretiens passés). */
@@ -369,12 +367,14 @@ public class DemoDataSeeder implements ApplicationRunner {
         em.persist(p);
 
         String[] skills = c[4].split(";");
+        List<CandidateSheetPdf.Skill> cvSkills = new ArrayList<>();
         for (int i = 0; i < skills.length; i++) {
             Skill s = new Skill();
             s.setProfile(p);
             s.setName(skills[i]);
             s.setLevel(SkillLevel.values()[Math.min(3, 1 + (i == 0 ? 2 : random.nextInt(3)))]);
             em.persist(s);
+            cvSkills.add(new CandidateSheetPdf.Skill(skills[i], skillLabel(s.getLevel())));
         }
         Experience x = new Experience();
         x.setProfile(p);
@@ -393,20 +393,30 @@ public class DemoDataSeeder implements ApplicationRunner {
         ed.setStartDate(LocalDate.of(2012 + random.nextInt(6), 10, 1));
         ed.setEndDate(ed.getStartDate().plusYears(3));
         em.persist(ed);
+        List<String> cvLanguages = new ArrayList<>();
         for (String[] l : new String[][]{{"Français", "NATIF"}, {"Anglais", random.nextBoolean() ? "B2" : "B1"}}) {
             Language lang = new Language();
             lang.setProfile(p);
             lang.setName(l[0]);
             lang.setLevel(LanguageLevel.valueOf(l[1]));
             em.persist(lang);
+            cvLanguages.add(l[0] + " (" + ("NATIF".equals(l[1]) ? "langue maternelle" : l[1]) + ")");
         }
+        byte[] cvBytes = CandidateSheetPdf.render(new CandidateSheetPdf.Data(c[0], c[1], c[3], c[2], p.getCountry(), u.getEmail(),
+                p.getPhone(), List.of(), List.of(), p.getSummary(), cvSkills,
+                List.of(new CandidateSheetPdf.Experience(x.getJobTitle(), x.getCompanyName(), x.getLocation(), x.getStartDate(),
+                        x.isCurrentJob() ? null : x.getEndDate(), x.getDescription())),
+                List.of(new CandidateSheetPdf.Education(ed.getDegree(), ed.getInstitution(), null, ed.getStartDate(), ed.getEndDate(), null)),
+                cvLanguages, "CV",
+                "CV de démonstration généré pour " + Branding.NAME + " — personne et coordonnées fictives."));
+        cvOf.put(p, cvBytes);
         Document cv = new Document();
         cv.setProfile(p);
         cv.setDocType(DocumentType.CV);
         cv.setOriginalName("CV-" + c[0] + "-" + c[1] + ".pdf");
-        cv.setStoredName(storage.storeBytes(cvPdf(c), "documents", FileKind.PDF));
+        cv.setStoredName(storage.storeBytes(cvBytes, "documents", FileKind.PDF));
         cv.setContentType("application/pdf");
-        cv.setSizeBytes(2_000);
+        cv.setSizeBytes(cvBytes.length);
         cv.setDefaultDocument(true);
         cv.setUploadedAt(now.minusDays(94));
         em.persist(cv);
@@ -448,10 +458,10 @@ public class DemoDataSeeder implements ApplicationRunner {
         d.setApplication(a);
         d.setKind(ApplicationDocumentKind.CV);
         d.setOriginalName("CV-" + c.getFirstName() + "-" + c.getLastName() + ".pdf");
-        d.setStoredName(storage.storeBytes(cvPdf(new String[]{c.getFirstName(), c.getLastName(), c.getCity(), c.getHeadline(), "", "", "", ""}),
-                "applications", FileKind.PDF));
+        byte[] cvBytes = cvOf.get(c);
+        d.setStoredName(storage.storeBytes(cvBytes, "applications", FileKind.PDF));
         d.setContentType("application/pdf");
-        d.setSizeBytes(2_000);
+        d.setSizeBytes(cvBytes.length);
         d.setCreatedAt(applied);
         em.persist(d);
         boolean knockoutFailed = false;
@@ -661,49 +671,13 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     // =================== Outils ===================
 
-    /** CV d'une page, généré : nom, titre, ville, compétences, expérience, formation. */
-    private static byte[] cvPdf(String[] c) {
-        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            PDPage page = new PDPage(PDRectangle.A4);
-            doc.addPage(page);
-            try (PDPageContentStream s = new PDPageContentStream(doc, page)) {
-                float y = 780;
-                s.beginText();
-                s.setFont(PDType1Font.HELVETICA_BOLD, 20);
-                s.newLineAtOffset(60, y);
-                s.showText(ascii(c[0] + " " + c[1]));
-                s.setFont(PDType1Font.HELVETICA, 13);
-                s.newLineAtOffset(0, -26);
-                s.showText(ascii(c[3]));
-                s.newLineAtOffset(0, -18);
-                s.showText(ascii(c[2] + ", Benin - CV de demonstration (personne fictive)"));
-                if (!c[4].isEmpty()) {
-                    s.setFont(PDType1Font.HELVETICA_BOLD, 13);
-                    s.newLineAtOffset(0, -36);
-                    s.showText("Competences");
-                    s.setFont(PDType1Font.HELVETICA, 12);
-                    s.newLineAtOffset(0, -18);
-                    s.showText(ascii(c[4].replace(";", " - ")));
-                    s.setFont(PDType1Font.HELVETICA_BOLD, 13);
-                    s.newLineAtOffset(0, -32);
-                    s.showText("Experience");
-                    s.setFont(PDType1Font.HELVETICA, 12);
-                    s.newLineAtOffset(0, -18);
-                    s.showText(ascii(c[5] + " - " + c[6]));
-                    s.setFont(PDType1Font.HELVETICA_BOLD, 13);
-                    s.newLineAtOffset(0, -32);
-                    s.showText("Formation");
-                    s.setFont(PDType1Font.HELVETICA, 12);
-                    s.newLineAtOffset(0, -18);
-                    s.showText(ascii(c[7]));
-                }
-                s.endText();
-            }
-            doc.save(out);
-            return out.toByteArray();
-        } catch (IOException e) {
-            throw new IllegalStateException("CV de démonstration impossible à générer", e);
-        }
+    private static String skillLabel(SkillLevel l) {
+        return switch (l) {
+            case DEBUTANT -> "Débutant";
+            case INTERMEDIAIRE -> "Intermédiaire";
+            case AVANCE -> "Avancé";
+            case EXPERT -> "Expert";
+        };
     }
 
     /** Les polices standard du PDF ne couvrent pas tous les caractères : accents retirés, « · » remplacé. */

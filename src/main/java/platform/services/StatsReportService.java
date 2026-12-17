@@ -2,12 +2,6 @@ package platform.services;
 
 import platform.enums.AuditAction;
 import lombok.RequiredArgsConstructor;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.font.PDFont;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.core.io.ByteArrayResource;
@@ -66,7 +60,7 @@ public class StatsReportService {
         audit.record(AuditAction.EXPORT_RAPPORT, jobId == null ? "COMPANY" : "JOB", jobId == null ? actor.companyId() : jobId,
                 actor.companyId(), format + ", du " + s.period().from() + " au " + s.period().to());
         return format == ReportFormat.PDF
-                ? new FileDownload(new ByteArrayResource(pdf(subtitle, tables)), base + ".pdf", "application/pdf")
+                ? new FileDownload(new ByteArrayResource(StatsPdfReport.render(s, company, scope, clock.today())), base + ".pdf", "application/pdf")
                 : new FileDownload(new ByteArrayResource(xlsx(subtitle, tables)), base + ".xlsx", XLSX_TYPE);
     }
 
@@ -157,138 +151,6 @@ public class StatsReportService {
         } catch (IOException e) {
             throw new UncheckedIOException("Échec de la génération du fichier Excel", e);
         }
-    }
-
-    // =================== PDF ===================
-
-    private static final float MARGIN = 50;
-    private static final float LINE = 15;
-
-    /** Écriture ligne à ligne avec saut de page automatique. */
-    private static final class PdfWriter implements AutoCloseable {
-        final PDDocument doc;
-        PDPageContentStream cs;
-        float y;
-        final PDFont regular = PDType1Font.HELVETICA;
-        final PDFont bold = PDType1Font.HELVETICA_BOLD;
-
-        PdfWriter(PDDocument doc) throws IOException {
-            this.doc = doc;
-            newPage();
-        }
-
-        void newPage() throws IOException {
-            if (cs != null) cs.close();
-            PDPage page = new PDPage(PDRectangle.A4);
-            doc.addPage(page);
-            cs = new PDPageContentStream(doc, page);
-            y = PDRectangle.A4.getHeight() - MARGIN;
-        }
-
-        void ensure(float needed) throws IOException {
-            if (y - needed < MARGIN) newPage();
-        }
-
-        void text(float x, String value, PDFont font, float size) throws IOException {
-            cs.beginText();
-            cs.setFont(font, size);
-            cs.newLineAtOffset(x, y);
-            cs.showText(safe(value, font));
-            cs.endText();
-        }
-
-        void rule() throws IOException {
-            cs.setLineWidth(0.5f);
-            cs.moveTo(MARGIN, y + 4);
-            cs.lineTo(PDRectangle.A4.getWidth() - MARGIN, y + 4);
-            cs.stroke();
-        }
-
-        @Override
-        public void close() throws IOException {
-            if (cs != null) cs.close();
-        }
-    }
-
-    private byte[] pdf(String subtitle, List<Table> tables) {
-        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            try (PdfWriter w = new PdfWriter(doc)) {
-                w.text(MARGIN, "Rapport de recrutement", w.bold, 18);
-                w.y -= 22;
-                w.text(MARGIN, subtitle, w.regular, 10);
-                w.y -= LINE;
-                w.text(MARGIN, "Généré le " + clock.today().format(LONG), w.regular, 9);
-                w.y -= LINE * 2;
-                float width = PDRectangle.A4.getWidth() - 2 * MARGIN;
-                for (Table t : tables) {
-                    if (t.title().equals("Chronologie") && t.rows().size() > 40) continue;   // détail trop long : Excel
-                    w.ensure(LINE * 4);
-                    w.text(MARGIN, t.title(), w.bold, 12);
-                    w.y -= LINE + 2;
-                    float[] cols = columns(t.headers().size(), width);
-                    row(w, t.headers(), cols, w.bold);
-                    w.rule();
-                    if (t.rows().isEmpty()) {
-                        w.text(MARGIN, "Aucune donnée sur la période.", w.regular, 9);
-                        w.y -= LINE;
-                    }
-                    for (List<String> r : t.rows()) {
-                        w.ensure(LINE);
-                        row(w, r, cols, w.regular);
-                    }
-                    w.y -= LINE;
-                }
-                w.ensure(LINE * 3);
-                w.text(MARGIN, "Candidatures comptées : reçues sur la période. Délai d'embauche : embauches prononcées sur la période.", w.regular, 8);
-                w.y -= 11;
-                w.text(MARGIN, "Les évaluations des candidats n'entrent pas dans ces indicateurs.", w.regular, 8);
-            }
-            doc.save(out);
-            return out.toByteArray();
-        } catch (IOException e) {
-            throw new UncheckedIOException("Échec de la génération du PDF", e);
-        }
-    }
-
-    /** Première colonne large (libellés), les autres égales. */
-    private static float[] columns(int count, float width) {
-        float[] x = new float[count];
-        float first = count == 1 ? width : width * (count > 3 ? 0.40f : 0.55f);
-        float other = count == 1 ? 0 : (width - first) / (count - 1);
-        for (int i = 0; i < count; i++) x[i] = MARGIN + (i == 0 ? 0 : first + other * (i - 1));
-        return x;
-    }
-
-    private static void row(PdfWriter w, List<String> cells, float[] cols, PDFont font) throws IOException {
-        float size = 9;
-        for (int i = 0; i < cells.size(); i++) {
-            float maxWidth = (i + 1 < cols.length ? cols[i + 1] : PDRectangle.A4.getWidth() - MARGIN) - cols[i] - 6;
-            w.text(cols[i], fit(cells.get(i), font, size, maxWidth), font, size);
-        }
-        w.y -= LINE;
-    }
-
-    /** Coupe un texte trop long pour sa colonne (avec « ... »). */
-    private static String fit(String value, PDFont font, float size, float maxWidth) throws IOException {
-        String v = safe(value, font);
-        if (font.getStringWidth(v) / 1000 * size <= maxWidth) return v;
-        while (v.length() > 1 && font.getStringWidth(v + "...") / 1000 * size > maxWidth) v = v.substring(0, v.length() - 1);
-        return v + "...";
-    }
-
-    /** Les polices standard PDF ne couvrent que l'alphabet latin courant : tout autre caractère devient « ? ». */
-    private static String safe(String value, PDFont font) {
-        StringBuilder sb = new StringBuilder();
-        value.codePoints().forEach(cp -> {
-            String ch = new String(Character.toChars(cp));
-            try {
-                font.encode(ch);
-                sb.append(ch);
-            } catch (Exception e) {
-                sb.append(cp == '’' ? "'" : "?");
-            }
-        });
-        return sb.toString();
     }
 
     // =================== Outils ===================
