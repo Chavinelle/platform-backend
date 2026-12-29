@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import platform.configs.AppClock;
 import platform.dto.request.InterviewCancelRequest;
+import platform.dto.request.InterviewParticipantsRequest;
 import platform.dto.request.InterviewRequest;
 import platform.dto.request.InterviewRescheduleRequest;
 import platform.dto.response.InterviewView;
@@ -161,6 +162,50 @@ public class InterviewService {
         return toView(i);
     }
 
+    /**
+     * Changement d'équipe : ajouter, retirer ou remplacer des participants sans déplacer le créneau.
+     * Le candidat n'est pas sollicité (sa confirmation reste valable) ; les personnes ajoutées reçoivent
+     * l'invitation et l'événement d'agenda, les personnes retirées son annulation.
+     */
+    @Transactional
+    public InterviewView updateParticipants(Actor actor, Long applicationId, Long interviewId,
+                                            InterviewParticipantsRequest req) {
+        Interview i = editable(actor, applicationId, interviewId, req.version());
+        if (!i.getEndsAt().isAfter(clock.now())) {
+            throw new BusinessException("Cet entretien est passé : son équipe ne peut plus être modifiée");
+        }
+        Set<User> participants = resolveParticipants(actor, i.getApplication().getJob(), req.participantIds());
+
+        Set<User> added = new LinkedHashSet<>(participants);
+        added.removeAll(i.getParticipants());
+        Set<User> removed = new LinkedHashSet<>(i.getParticipants());
+        removed.removeAll(participants);
+        if (added.isEmpty() && removed.isEmpty()) {
+            return toView(i);
+        }
+        // seules les personnes ajoutées peuvent créer un conflit d'horaire (RG9)
+        if (!added.isEmpty()) {
+            ensureNoConflict(added, i.getStartsAt(), i.getEndsAt(), i.getId());
+        }
+
+        i.getParticipants().clear();
+        i.getParticipants().addAll(participants);
+        i.setIcsSequence(i.getIcsSequence() + 1);
+        mailer.sendTeamChanged(i, added, removed);
+
+        Application app = i.getApplication();
+        String when = NotificationService.when(i.getStartsAt());
+        String candidate = NotificationService.candidateName(app);
+        notifications.notify(NotificationType.ENTRETIEN_PLANIFIE, added, actor.userId(),
+                "Entretien avec " + candidate, "Vous avez été ajouté·e à l'entretien du " + when + ".",
+                NotificationService.companyLink(app), null);
+        notifications.notify(NotificationType.ENTRETIEN_ANNULE, removed, actor.userId(),
+                "Entretien avec " + candidate, "Vous ne participez plus à l'entretien du " + when + ".",
+                NotificationService.companyLink(app), null);
+        interviewRepository.flush();
+        return toView(i);
+    }
+
     /** Annulation par l'entreprise : motif interne (RG7), toutes les parties sont prévenues. */
     @Transactional
     public InterviewView cancel(Actor actor, Long applicationId, Long interviewId, InterviewCancelRequest req) {
@@ -281,7 +326,12 @@ public class InterviewService {
                 i.getParticipants().stream().map(u -> new PersonRef(u.getId(), fullName(u))).toList(),
                 i.getCandidateResponse(), i.getCandidateComment(), i.getCandidateProposedAt(), i.getRespondedAt(),
                 i.getCancelReason(),
-                author == null ? "Ancien membre" : fullName(author), i.getCreatedAt());
+                author == null ? "Ancien membre" : fullName(author), i.getCreatedAt(), noActiveParticipant(i));
+    }
+
+    /** Aucun participant n'est encore membre actif : personne ne peut témoigner de l'entretien. */
+    static boolean noActiveParticipant(Interview i) {
+        return i.getParticipants().stream().noneMatch(u -> u.getStatus() == UserStatus.ACTIF);
     }
 
     private static String fullName(User u) {

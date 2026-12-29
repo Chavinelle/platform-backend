@@ -17,6 +17,7 @@ import platform.dto.request.RatingRequest;
 import platform.dto.request.TagsRequest;
 import platform.dto.response.BulkMoveResponse;
 import platform.dto.response.CandidateMessageResponse;
+import platform.dto.response.CompanyApplicationItem;
 import platform.dto.response.JobBoardResponse;
 import platform.dto.response.ManualApplicationResponse;
 import platform.dto.response.PageResponse;
@@ -112,6 +113,17 @@ public class RecruiterApplicationController {
         return service.board(Actor.of(u), jobId);
     }
 
+    /** Liste « Candidats » : toutes les candidatures de l'entreprise, toutes offres confondues. */
+    @GetMapping("/applications")
+    public PageResponse<CompanyApplicationItem> listAll(@AuthenticationPrincipal CustomUserDetails u,
+                                                        @RequestParam(required = false) String q,
+                                                        @RequestParam(required = false) Long jobId,
+                                                        @RequestParam(required = false) ApplicationStatus status,
+                                                        @RequestParam(defaultValue = "0") int page,
+                                                        @RequestParam(defaultValue = "20") int size) {
+        return service.listAll(Actor.of(u), q, jobId, status, page, size);
+    }
+
     @GetMapping("/applications/{id}")
     public RecruiterApplicationDetail get(@AuthenticationPrincipal CustomUserDetails u, @PathVariable Long id) {
         return service.get(Actor.of(u), id);
@@ -134,6 +146,12 @@ public class RecruiterApplicationController {
     @GetMapping("/applications/{id}/rejection-message")
     public CandidateMessageResponse rejectionMessage(@AuthenticationPrincipal CustomUserDetails u, @PathVariable Long id) {
         return stageService.rejectionPreview(Actor.of(u), id);
+    }
+
+    /** Message d'embauche par défaut, à afficher (et modifier) avant de marquer le candidat comme embauché. */
+    @GetMapping("/applications/{id}/hire-message")
+    public CandidateMessageResponse hireMessage(@AuthenticationPrincipal CustomUserDetails u, @PathVariable Long id) {
+        return stageService.hirePreview(Actor.of(u), id);
     }
 
     @PutMapping("/applications/{id}/rating")

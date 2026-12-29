@@ -21,4 +21,7 @@ public record JobDetailResponse(
         int viewsCount, List<String> skills, PersonRef manager, List<PersonRef> evaluators,
         String createdByName, LocalDateTime createdAt, LocalDateTime updatedAt,
         boolean editable, List<JobStatus> allowedTransitions,
-        LocalDateTime moderatedAt, String moderationReason) {}
+        LocalDateTime moderatedAt, String moderationReason,
+        boolean following, boolean autoNotified,
+        /* fait partie de l'équipe de recrutement (ou administrateur) : peut agir sur l'offre et ses candidatures */
+        boolean onTeam) {}

@@ -40,12 +40,12 @@ public final class CandidateSheetPdf {
     private static final float CONTENT = W - 2 * M;
     private static final float BOTTOM = 66;                       // au-dessus du pied de page
 
-    private static final Color INK = new Color(0x1b2230);
-    private static final Color MUTED = new Color(0x566072);
-    private static final Color PRIMARY = new Color(0x1d4ed8);
-    private static final Color BAND = new Color(0xeef3fd);
-    private static final Color BORDER = new Color(0xd5dce6);
-    private static final Color CHIP = new Color(0xf1f4f9);
+    private static final Color INK = new Color(0x161c2b);
+    private static final Color MUTED = new Color(0x4a5468);
+    private static final Color PRIMARY = new Color(0x1d4f91);
+    private static final Color BAND = new Color(0xeaf0f8);
+    private static final Color BORDER = new Color(0xc9d0da);
+    private static final Color CHIP = new Color(0xf1f3f6);
 
     private static final PDFont REG = PDType1Font.HELVETICA;
     private static final PDFont BOLD = PDType1Font.HELVETICA_BOLD;
@@ -55,14 +55,21 @@ public final class CandidateSheetPdf {
     private final PDDocument doc;
     private PDPageContentStream cs;
     private float y;
+    private boolean hideEmpty;
 
     private CandidateSheetPdf(PDDocument doc) {
         this.doc = doc;
     }
 
     public static byte[] render(Data d) {
+        return render(d, false);
+    }
+
+    /** {@code hideEmpty} : une rubrique vide est omise (CV) au lieu d'afficher « Aucune … renseignée » (fiche). */
+    public static byte[] render(Data d, boolean hideEmpty) {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             CandidateSheetPdf r = new CandidateSheetPdf(doc);
+            r.hideEmpty = hideEmpty;
             r.draw(d);
             r.cs.close();
             r.footers(d.footer());
@@ -113,9 +120,9 @@ public final class CandidateSheetPdf {
             y -= 10;
         }
 
-        section("Compétences");
+        if (!(hideEmpty && d.skills().isEmpty())) section("Compétences");
         if (d.skills().isEmpty()) {
-            empty("Aucune compétence renseignée.");
+            if (!hideEmpty) empty("Aucune compétence renseignée.");
         } else {
             float x = M, chipH = 18;
             for (Skill sk : d.skills()) {
@@ -130,8 +137,8 @@ public final class CandidateSheetPdf {
             y -= chipH + 16;
         }
 
-        section("Expérience professionnelle");
-        if (d.experiences().isEmpty()) empty("Aucune expérience renseignée.");
+        if (!(hideEmpty && d.experiences().isEmpty())) section("Expérience professionnelle");
+        if (d.experiences().isEmpty() && !hideEmpty) empty("Aucune expérience renseignée.");
         for (Experience e : d.experiences()) {
             ensure(44);
             String period = period(e.start(), e.end());
@@ -144,8 +151,8 @@ public final class CandidateSheetPdf {
             y -= 10;
         }
 
-        section("Formation");
-        if (d.education().isEmpty()) empty("Aucune formation renseignée.");
+        if (!(hideEmpty && d.education().isEmpty())) section("Formation");
+        if (d.education().isEmpty() && !hideEmpty) empty("Aucune formation renseignée.");
         for (Education e : d.education()) {
             ensure(40);
             String period = (e.start() == null ? "" : e.start().getYear() + " – ") + (e.end() == null ? "" : e.end().getYear());

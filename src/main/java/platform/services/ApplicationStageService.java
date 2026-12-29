@@ -15,6 +15,7 @@ import platform.entities.ApplicationHistory;
 import platform.entities.Job;
 import platform.entities.PipelineStage;
 import platform.enums.ApplicationStatus;
+import platform.enums.EmailTemplateType;
 import platform.enums.StageKind;
 import platform.exception.BusinessException;
 import platform.exception.ConflictException;
@@ -173,10 +174,28 @@ public class ApplicationStageService {
         return stageRepository.findByJobIdOrderBySortOrderAsc(job.getId());
     }
 
-    /** RG6 : un rejet prévient le candidat, sauf si le recruteur le désactive explicitement. */
+    /**
+     * RG6 : un rejet prévient le candidat, sauf si le recruteur le désactive explicitement.
+     * Une embauche aussi (modèle « Annonce d'embauche »). Les autres étapes n'envoient pas d'e-mail.
+     */
     private String messageFor(Job job, PipelineStage to, Boolean notify, String custom) {
-        if (to.getKind() != StageKind.REJET || Boolean.FALSE.equals(notify)) return null;
-        return custom == null || custom.isBlank() ? rejectionMessages.defaultBody(job) : custom.trim();
+        EmailTemplateType type = templateFor(to);
+        if (type == null || Boolean.FALSE.equals(notify)) return null;
+        return custom == null || custom.isBlank() ? rejectionMessages.defaultBody(job, type) : custom.trim();
+    }
+
+    private static EmailTemplateType templateFor(PipelineStage to) {
+        return switch (to.getKind()) {
+            case REJET -> EmailTemplateType.REJET;
+            case EMBAUCHE -> EmailTemplateType.EMBAUCHE;
+            default -> null;
+        };
+    }
+
+    /** Message d'embauche proposé par défaut, que le recruteur peut modifier avant l'envoi. */
+    @Transactional(readOnly = true)
+    public CandidateMessageResponse hirePreview(Actor actor, Long applicationId) {
+        return rejectionMessages.defaultMessage(applications.findApplication(actor, applicationId), EmailTemplateType.EMBAUCHE);
     }
 
     private void apply(Actor actor, Application a, PipelineStage to, StageTransitions.Kind kind, String reason,
@@ -206,7 +225,7 @@ public class ApplicationStageService {
         notifyCandidate(actor, a, to, kind, toStatus, messageTemplate != null);
 
         if (candidateMessage != null) {
-            rejectionMessages.sendAfterCommit(a, candidateMessage);
+            rejectionMessages.sendAfterCommit(a, candidateMessage, templateFor(to));
         }
     }
 

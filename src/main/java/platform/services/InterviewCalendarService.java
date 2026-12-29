@@ -45,7 +45,11 @@ public class InterviewCalendarService {
         List<Interview> found = member == null
                 ? interviewRepository.findForCompany(actor.companyId(), from, to)
                 : interviewRepository.findForMember(actor.companyId(), member, from, to);
-        return found.stream().map(InterviewCalendarService::toCompanyView).toList();
+        // hors administrateur : entretiens des offres de son équipe, et ceux auxquels on participe
+        return found.stream()
+                .filter(i -> RecruiterApplicationService.visibleTo(actor, i.getApplication().getJob())
+                        || i.getParticipants().stream().anyMatch(u -> u.getId().equals(actor.userId())))
+                .map(InterviewCalendarService::toCompanyView).toList();
     }
 
     /** Membres proposés dans le filtre de l'agenda (un manager ne voit que lui-même). */

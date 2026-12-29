@@ -67,6 +67,17 @@ public class JobController {
         jobService.delete(Actor.of(u), id);
     }
 
+    /** Suivre l'offre : recevoir ses notifications. */
+    @PutMapping("/{id}/follow")
+    public JobDetailResponse follow(@AuthenticationPrincipal CustomUserDetails u, @PathVariable Long id) {
+        return jobService.follow(Actor.of(u), id, true);
+    }
+
+    @DeleteMapping("/{id}/follow")
+    public JobDetailResponse unfollow(@AuthenticationPrincipal CustomUserDetails u, @PathVariable Long id) {
+        return jobService.follow(Actor.of(u), id, false);
+    }
+
     @PostMapping("/{id}/duplicate")
     @ResponseStatus(HttpStatus.CREATED)
     public JobDetailResponse duplicate(@AuthenticationPrincipal CustomUserDetails u, @PathVariable Long id) {

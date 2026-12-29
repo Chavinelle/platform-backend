@@ -52,7 +52,7 @@ public class CandidateSheetService {
         if (!a.answers().isEmpty()) {
             List<String> answers = new ArrayList<>();
             for (RecruiterAnswerView x : a.answers()) {
-                answers.add(x.question() + (x.knockoutFailed() ? " (critère éliminatoire non rempli)" : "") + "\n→ "
+                answers.add(x.question() + (x.knockoutFailed() ? " (critère éliminatoire non rempli)" : "") + "\n» "
                         + (x.answers().isEmpty() ? "Sans réponse" : String.join(", ", x.answers())));
             }
             intro.add(new CandidateSheetPdf.Block("Réponses aux questions de présélection", answers));

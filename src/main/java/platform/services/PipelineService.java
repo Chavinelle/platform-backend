@@ -229,6 +229,9 @@ public class PipelineService {
         }
         boolean ownDraft = job.getStatus() == JobStatus.BROUILLON
                 && job.getCreatedBy().getId().equals(actor.userId());
+        if (!RecruiterApplicationService.visibleTo(actor, job)) {
+            throw new ForbiddenActionException(RecruiterApplicationService.NOT_ON_TEAM);
+        }
         if (actor.isManager() && !ownDraft) {
             throw new ForbiddenActionException("Un manager ne peut modifier que ses propres brouillons");
         }

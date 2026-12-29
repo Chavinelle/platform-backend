@@ -43,6 +43,23 @@ public enum EmailTemplateType {
             L'équipe recrutement de {entreprise}""",
             List.of(), Set.of()),
 
+    EMBAUCHE(
+            "Annonce d'embauche",
+            "Proposé au recruteur quand il marque un candidat comme embauché ; il peut encore le modifier avant l'envoi.",
+            "Bonne nouvelle pour votre candidature « {poste} » – {entreprise}",
+            """
+            Bonjour {prenom},
+
+            Nous avons le plaisir de vous annoncer que votre candidature au poste « {poste} » a été retenue : {entreprise} souhaite vous accueillir dans son équipe.
+
+            Nous vous contacterons très prochainement pour les prochaines étapes (proposition, contrat et date d'arrivée).
+
+            Félicitations, et merci pour votre engagement tout au long du processus.
+
+            Cordialement,
+            L'équipe recrutement de {entreprise}""",
+            List.of(), Set.of()),
+
     ENTRETIEN_INVITATION(
             "Invitation à un entretien",
             "Envoyé au candidat quand un entretien est planifié (le fichier d'agenda .ics est joint automatiquement).",

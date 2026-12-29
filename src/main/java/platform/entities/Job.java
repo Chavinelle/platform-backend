@@ -94,6 +94,14 @@ public class Job {
             inverseJoinColumns = @JoinColumn(name = "user_id"))
     private Set<User> evaluators = new HashSet<>();
 
+    /** Membres qui suivent l'offre : ils reçoivent ses notifications comme l'équipe qui la gère. */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "job_followers",
+            joinColumns = @JoinColumn(name = "job_id"),
+            inverseJoinColumns = @JoinColumn(name = "user_id"))
+    @org.hibernate.annotations.BatchSize(size = 50)
+    private Set<User> followers = new HashSet<>();
+
     @PreUpdate
     void touch() {
         this.updatedAt = LocalDateTime.now();

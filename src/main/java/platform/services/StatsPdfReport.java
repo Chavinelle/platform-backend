@@ -25,7 +25,7 @@ import java.util.function.Function;
  * Rapport de recrutement au format PDF (export du tableau de bord, 9.6) : en-tête, indicateurs clés,
  * entonnoir, chronologie et sources en barres, tableaux par offre (ou par étape) et par statut, pagination.
  * <ul>
- *   <li>Une seule couleur de série (#2a78d6, charte des graphiques) ; valeurs et libellés en couleur de texte.</li>
+ *   <li>Une seule couleur de série (#2b62a8, bleu de la charte, contrasté sur fond blanc) ; valeurs et libellés en couleur de texte.</li>
  *   <li>Chiffres à la française (virgule décimale) et alignés à droite dans les tableaux.</li>
  *   <li>Police standard Helvetica (alphabet latin, accents français) : un caractère hors de cet alphabet devient « ? ».</li>
  * </ul>
@@ -40,13 +40,13 @@ final class StatsPdfReport {
     private static final float FOOTER = 34;                 // place réservée au pied de page
 
     // ---- couleurs (mêmes valeurs que le thème clair du site)
-    private static final Color INK = new Color(0x1b2230);
-    private static final Color MUTED = new Color(0x566072);
-    private static final Color PRIMARY = new Color(0x1d4ed8);
-    private static final Color SERIES = new Color(0x2a78d6);
-    private static final Color SURFACE_2 = new Color(0xf1f4f9);
-    private static final Color TRACK = new Color(0xe7ecf3);
-    private static final Color BORDER = new Color(0xe3e8ef);
+    private static final Color INK = new Color(0x161c2b);
+    private static final Color MUTED = new Color(0x4a5468);
+    private static final Color PRIMARY = new Color(0x1d4f91);
+    private static final Color SERIES = new Color(0x2b62a8);
+    private static final Color SURFACE_2 = new Color(0xf1f3f6);
+    private static final Color TRACK = new Color(0xe4e8ee);
+    private static final Color BORDER = new Color(0xe2e6ec);
 
     private static final PDFont REG = PDType1Font.HELVETICA;
     private static final PDFont BOLD = PDType1Font.HELVETICA_BOLD;
@@ -166,7 +166,7 @@ final class StatsPdfReport {
         // grille horizontale (0, moitié, maximum) et graduations
         for (long v : new long[]{0, top / 2, top}) {
             float gy = base + chartH * v / (float) top;
-            line(axisX, gy, W - M, gy, v == 0 ? new Color(0xc9c8c4) : BORDER, 0.6f);
+            line(axisX, gy, W - M, gy, v == 0 ? new Color(0xc3cad5) : BORDER, 0.6f);
             textRight(axisX - 4, gy - 3, n(v), REG, 7.5f, MUTED);
         }
         float slot = plotW / b.size(), bw = Math.min(24, slot * 0.62f);
@@ -236,7 +236,7 @@ final class StatsPdfReport {
                 newPage();
                 drawHeader.run();
             }
-            if (r % 2 == 1) fillRect(M, y - rowH, CONTENT, rowH, new Color(0xf8fafc));
+            if (r % 2 == 1) fillRect(M, y - rowH, CONTENT, rowH, new Color(0xf7f8fa));
             List<String> cells = rows.get(r);
             for (int i = 0; i < cells.size(); i++) {
                 float cw = xs[i + 1] - xs[i] - 16;

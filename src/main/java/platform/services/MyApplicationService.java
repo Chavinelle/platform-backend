@@ -162,7 +162,7 @@ public class MyApplicationService {
         history.setReason("Candidature retirée par le candidat");
         historyRepository.save(history);
 
-        notifications.notify(NotificationType.CANDIDATURE_RETIREE, NotificationService.recruitmentTeam(a.getJob()), userId,
+        notifications.notify(NotificationType.CANDIDATURE_RETIREE, notifications.recruitmentTeam(a.getJob()), userId,
                 "Candidature retirée : " + NotificationService.candidateName(a),
                 "Poste « " + a.getJob().getTitle() + " »", NotificationService.companyLink(a), null);
 

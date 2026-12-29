@@ -197,7 +197,7 @@ public class RecruitmentStatsService {
         };
     }
 
-    private static LocalDate next(LocalDate d, String granularity) {
+    static LocalDate next(LocalDate d, String granularity) {
         return switch (granularity) {
             case "DAY" -> d.plusDays(1);
             case "WEEK" -> d.plusWeeks(1);

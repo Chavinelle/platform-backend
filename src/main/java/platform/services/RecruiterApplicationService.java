@@ -59,6 +59,85 @@ public class RecruiterApplicationService {
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
     }
 
+    // =================== Liste de l'entreprise (toutes offres) ===================
+
+    /**
+     * Toutes les candidatures reçues par l'entreprise, la plus récente d'abord.
+     * Un manager ne voit que celles des offres qui lui sont assignées (même règle que pour une offre).
+     * Recherche : nom, e-mail, titre du profil, compétence ou intitulé de l'offre.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<CompanyApplicationItem> listAll(Actor actor, String q, Long jobId, ApplicationStatus status,
+                                                        int page, int size) {
+        if (q != null && q.length() > 100) {
+            throw new BusinessException("La recherche est trop longue (100 caractères maximum)");
+        }
+        List<String> words = words(q);
+        Long companyId = actor.companyId();
+        boolean managerOnly = actor.limitedToOwnJobs();
+        Long me = actor.userId();
+
+        Specification<Application> spec = (root, query, cb) -> {
+            Join<Application, Job> job = root.join("job");
+            Join<Application, CandidateProfile> candidate = root.join("candidate");
+            List<Predicate> p = new ArrayList<>();
+            p.add(cb.equal(job.get("company").get("id"), companyId));
+            if (jobId != null) p.add(cb.equal(job.get("id"), jobId));
+            if (status != null) p.add(cb.equal(root.get("status"), status));
+            if (managerOnly) {
+                Subquery<Long> evaluator = query.subquery(Long.class);
+                Root<Job> j = evaluator.from(Job.class);
+                Join<Job, User> ev = j.join("evaluators");
+                evaluator.select(j.get("id")).where(cb.equal(j.get("id"), job.get("id")), cb.equal(ev.get("id"), me));
+                p.add(cb.or(
+                        cb.equal(job.get("createdBy").get("id"), me),
+                        cb.equal(job.join("manager", JoinType.LEFT).get("id"), me),
+                        cb.exists(evaluator)));
+            }
+            for (String word : words) {
+                String pattern = likePattern(word);
+                Subquery<Long> skills = query.subquery(Long.class);
+                Root<Skill> s = skills.from(Skill.class);
+                skills.select(s.get("id")).where(
+                        cb.equal(s.get("profile").get("id"), candidate.get("id")),
+                        cb.like(cb.lower(s.get("name")), pattern, '\\'));
+                p.add(cb.or(
+                        cb.like(cb.lower(candidate.get("firstName")), pattern, '\\'),
+                        cb.like(cb.lower(candidate.get("lastName")), pattern, '\\'),
+                        cb.like(cb.lower(candidate.get("user").get("email")), pattern, '\\'),
+                        cb.like(cb.lower(candidate.get("headline")), pattern, '\\'),
+                        cb.like(cb.lower(job.get("title")), pattern, '\\'),
+                        cb.exists(skills)));
+            }
+            if (query.getResultType() != Long.class && query.getResultType() != long.class) {
+                query.orderBy(cb.desc(root.get("appliedAt")), cb.desc(root.get("id")));
+            }
+            return cb.and(p.toArray(new Predicate[0]));
+        };
+
+        Page<Application> result = applicationRepository.findAll(spec,
+                PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50)));
+        List<Application> apps = result.getContent();
+        Map<Long, ApplicationDocument> cvs = apps.isEmpty() ? Map.of() : documentRepository.findByApplicationIdInAndKind(
+                        apps.stream().map(Application::getId).toList(), ApplicationDocumentKind.CV).stream()
+                .collect(Collectors.toMap(d -> d.getApplication().getId(), d -> d, (a, b) -> a));
+        List<CompanyApplicationItem> items = apps.stream().map(a -> {
+            CandidateProfile c = a.getCandidate();
+            PipelineStage stage = a.getStage();
+            ApplicationDocument cv = cvs.get(a.getId());
+            return new CompanyApplicationItem(
+                    a.getId(), c.getId(), c.getFirstName() + " " + c.getLastName(), c.getUser().getEmail(),
+                    c.getHeadline(), c.getCity(), c.getCountry(),
+                    a.getJob().getId(), a.getJob().getTitle(),
+                    a.getStatus(),
+                    stage == null ? null : stage.getName(),
+                    stage == null ? null : stage.getColor(),
+                    a.getSource(), a.getAppliedAt(),
+                    cv == null ? null : new ApplicationDocumentView(cv.getId(), cv.getKind(), cv.getOriginalName(), cv.getSizeBytes()));
+        }).toList();
+        return new PageResponse<>(items, result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
+    }
+
     /** Recherche commune à la liste et à l'export (mêmes filtres, même tri). */
     Specification<Application> specFor(Job job, ApplicationFilters f) {
         if (f.q() != null && f.q().length() > 100) {
@@ -204,7 +283,12 @@ public class RecruiterApplicationService {
 
     // =================== Accès ===================
 
-    /** L'offre doit appartenir à l'entreprise ; un manager ne voit que les offres qui lui sont assignées. */
+    static final String NOT_ON_TEAM = "Vous ne faites pas partie de l'équipe de recrutement de cette offre";
+
+    /**
+     * L'offre doit appartenir à l'entreprise ; hors administrateur, on n'agit que sur les offres
+     * dont on fait partie de l'équipe de recrutement.
+     */
     Job findJob(Actor actor, Long jobId) {
         Job job = jobRepository.findByIdAndCompanyId(jobId, actor.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Offre introuvable"));
@@ -226,24 +310,25 @@ public class RecruiterApplicationService {
 
     /** Même règle que {@link #canAccess}, à partir de l'acteur connecté (statistiques, listes d'offres). */
     static boolean visibleTo(Actor actor, Job job) {
-        return !actor.isManager() || isAssigned(actor.userId(), job);
+        return !actor.limitedToOwnJobs() || isAssigned(actor.userId(), job);
     }
 
-    /** Un membre voit les candidatures de l'offre : tout rôle sauf MANAGER, ou un manager assigné. */
+    /** Un membre voit les candidatures de l'offre : administrateur de l'entreprise, ou membre de l'équipe de l'offre. */
     static boolean canAccess(User user, Job job) {
-        return !"MANAGER".equals(user.getRole().getName()) || isAssigned(user.getId(), job);
+        return "ADMIN_ENTREPRISE".equals(user.getRole().getName()) || isAssigned(user.getId(), job);
     }
 
-    private static boolean isAssigned(Long userId, Job job) {
+    /** Équipe de recrutement : créateur de l'offre, responsable du recrutement, évaluateurs. */
+    static boolean isAssigned(Long userId, Job job) {
         return job.getCreatedBy().getId().equals(userId)
                 || (job.getManager() != null && job.getManager().getId().equals(userId))
                 || job.getEvaluators().stream().anyMatch(u -> u.getId().equals(userId));
     }
 
     private static void ensureAssigned(Actor actor, Job job) {
-        if (!actor.isManager()) return;
+        if (!actor.limitedToOwnJobs()) return;
         if (!isAssigned(actor.userId(), job)) {
-            throw new ForbiddenActionException("Vous n'êtes pas assigné(e) au recrutement de cette offre");
+            throw new ForbiddenActionException(NOT_ON_TEAM);
         }
     }
 

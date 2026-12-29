@@ -31,6 +31,7 @@ public class AdminController {
     private final platform.services.AccountErasureService erasure;
     private final ModerationService moderation;
     private final platform.services.AuditQueryService auditLog;
+    private final platform.services.PlatformStatsService platformStats;
 
     @GetMapping("/companies")
     public PageResponse<AdminCompanyItem> companies(@RequestParam(required = false) String q,
@@ -84,6 +85,14 @@ public class AdminController {
     public JobReportGroup moderate(@AuthenticationPrincipal CustomUserDetails u, @PathVariable Long jobId,
                                    @Valid @RequestBody ModerationRequest request) {
         return moderation.moderate(u.getId(), jobId, request);
+    }
+
+    /** Statistiques globales de la plateforme (M11) : 90 derniers jours par défaut, 366 jours au maximum. */
+    @GetMapping("/stats")
+    public platform.dto.response.PlatformStats stats(
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to) {
+        return platformStats.compute(from, to);
     }
 
     /** Journal d'audit, du plus récent au plus ancien ; {@code actor} : recherche dans l'e-mail de l'auteur. */

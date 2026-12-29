@@ -133,7 +133,7 @@ public class ApplicationService {
         history.setReason("Candidature déposée");
         historyRepository.save(history);
 
-        notifications.notify(NotificationType.CANDIDATURE_RECUE, NotificationService.recruitmentTeam(job), userId,
+        notifications.notify(NotificationType.CANDIDATURE_RECUE, notifications.recruitmentTeam(job), userId,
                 "Nouvelle candidature : " + NotificationService.candidateName(app),
                 "Poste « " + job.getTitle() + " »", NotificationService.companyLink(app), null);
         emailTemplates.sendAfterCommit(EmailTemplateType.CANDIDATURE_RECUE, app,

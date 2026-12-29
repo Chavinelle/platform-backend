@@ -27,4 +27,6 @@ public record InterviewView(
         LocalDateTime respondedAt,
         String cancelReason,                 // interne (RG7)
         String createdByName,
-        LocalDateTime createdAt) {}
+        LocalDateTime createdAt,
+        /* plus aucun participant actif (départ, désactivation) : les RH peuvent indiquer l'issue à leur place */
+        boolean noActiveParticipant) {}

@@ -20,6 +20,7 @@ public class SessionController {
 
     private final AuthService authService;
 
+    /** Session glissante : nouveau jeton et rôle actuel du compte, demandés par l'application tant que l'utilisateur est actif. */
     @PostMapping("/refresh")
     public LoginResponse refresh(@AuthenticationPrincipal CustomUserDetails principal) {
         return authService.refresh(principal.getId());

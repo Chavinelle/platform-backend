@@ -20,6 +20,7 @@ Ils tournent sur un **schéma de test séparé** (`platform_verif`) de la base l
 | `test_12_effacement` | Droit à l'effacement : par le candidat puis par l'admin ; recherche du nom, de l'e-mail et du téléphone dans **toutes les colonnes texte de toutes les tables**, fichiers sur le disque, exports, statistiques, journal d'audit |
 | `test_13_regles_gestion` | Les dix règles de gestion RG1 à RG10, une par une (preuve de [docs/TRACABILITE.md](../docs/TRACABILITE.md)) |
 | `test_14_session_securite` | Session glissante, verrouillage sans coupure de la session ouverte, messages de connexion neutres, sessions fermées après réinitialisation du mot de passe, notifications du candidat selon le déplacement |
+| `test_15_statistiques_globales` | Statistiques globales du super administrateur : accès réservé, période, chiffres qui suivent l'activité, cohérence des totaux, aucune donnée personnelle |
 | `test_11_referentiels_rappels` | Référentiels et fusion de doublons ; rappel d'entretien envoyé par la tâche planifiée (**lent**, jusqu'à 5 min) |
 
 ## Prérequis

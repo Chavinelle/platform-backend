@@ -156,7 +156,7 @@ public class ApplicationMessageService {
         Application a = myApplications.findOwned(userId, applicationId);
         save(a, MessageSide.CANDIDAT, userId, req);
 
-        Set<User> team = new LinkedHashSet<>(NotificationService.recruitmentTeam(a.getJob()));
+        Set<User> team = new LinkedHashSet<>(notifications.recruitmentTeam(a.getJob()));
         repository.findByApplicationIdOrderByCreatedAtAscIdAsc(a.getId()).stream()
                 .filter(x -> x.getSenderSide() == MessageSide.ENTREPRISE && x.getSender() != null)
                 .forEach(x -> team.add(x.getSender()));

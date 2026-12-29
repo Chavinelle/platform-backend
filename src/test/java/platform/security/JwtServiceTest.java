@@ -48,8 +48,10 @@ class JwtServiceTest {
         String[] parts = jwt.generateToken(user()).split("\\.");
         String otherPayload = new JwtService(SECRET, 15).generateToken(otherUser()).split("\\.")[1];
         assertThat(jwt.isTokenValid(parts[0] + "." + otherPayload + "." + parts[2])).isFalse();
-        char last = parts[2].charAt(parts[2].length() - 1);
-        String badSignature = parts[2].substring(0, parts[2].length() - 1) + (last == 'A' ? 'B' : 'A');
+        // on modifie le PREMIER caractère : le dernier ne porte que 4 bits utiles (2 bits de bourrage en base64url),
+        // si bien que passer de « A » à « B » pouvait laisser la signature décodée identique (échec aléatoire 1 fois sur 16)
+        char first = parts[2].charAt(0);
+        String badSignature = (first == 'A' ? 'B' : 'A') + parts[2].substring(1);
         assertThat(jwt.isTokenValid(parts[0] + "." + parts[1] + "." + badSignature)).isFalse();
     }
 

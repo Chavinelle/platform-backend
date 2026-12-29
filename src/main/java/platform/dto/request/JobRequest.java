@@ -27,7 +27,7 @@ public record JobRequest(
         @Digits(integer = 10, fraction = 2, message = "Montant invalide") BigDecimal salaryMin,
         @PositiveOrZero(message = "Le salaire maximum doit être positif")
         @Digits(integer = 10, fraction = 2, message = "Montant invalide") BigDecimal salaryMax,
-        @Pattern(regexp = "^$|^[A-Z]{3}$", message = "Devise invalide (code à 3 lettres, ex. EUR)") String salaryCurrency,
+        @Pattern(regexp = "^$|^[A-Z]{3}$", message = "Devise invalide (code à 3 lettres, ex. XOF)") String salaryCurrency,
         @Min(value = 1, message = "Au moins un poste") @Max(value = 1000, message = "Nombre de postes trop élevé") Integer positionsCount,
         @FutureOrPresent(message = "La date limite ne peut pas être dans le passé") LocalDate deadline,
         LocalDateTime publishAt,

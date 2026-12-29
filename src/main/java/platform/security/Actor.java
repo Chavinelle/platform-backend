@@ -15,4 +15,17 @@ public record Actor(Long userId, Long companyId, String role) {
     public boolean isManager() {
         return "MANAGER".equals(role);
     }
+
+    /** L'administrateur de l'entreprise supervise tous les recrutements. */
+    public boolean isCompanyAdmin() {
+        return "ADMIN_ENTREPRISE".equals(role);
+    }
+
+    /**
+     * Recruteur ou manager : n'intervient que sur les offres dont il fait partie de l'équipe
+     * (créateur, responsable du recrutement ou évaluateur).
+     */
+    public boolean limitedToOwnJobs() {
+        return !isCompanyAdmin();
+    }
 }

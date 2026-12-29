@@ -19,6 +19,7 @@ public enum NotificationType {
     TEST_REMIS(Audience.ENTREPRISE, EmailMode.FACULTATIF, "Test remis par un candidat"),
     EVALUATION_SOUMISE(Audience.ENTREPRISE, EmailMode.FACULTATIF, "Évaluation soumise par un collègue"),
     MENTION(Audience.ENTREPRISE, EmailMode.FACULTATIF, "Mention dans une note"),
+    RECOMMANDATION(Audience.ENTREPRISE, EmailMode.FACULTATIF, "Recommandation d'un manager sur un candidat"),
 
     // ---- reçues par le candidat ----
     CANDIDATURE_ETAPE(Audience.CANDIDAT, EmailMode.AUCUN, "Avancement de votre candidature"),

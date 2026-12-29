@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import platform.configs.AppClock;
 import platform.dto.request.JobRequest;
 import platform.dto.response.*;
 import platform.entities.Department;
@@ -25,7 +26,6 @@ import platform.repositories.JobRepository;
 import platform.repositories.UserRepository;
 import platform.security.Actor;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -38,6 +38,7 @@ public class JobService {
     private final DepartmentRepository departmentRepository;
     private final UserRepository userRepository;
     private final PipelineService pipelineService;
+    private final AppClock clock;
 
     // =================== Lecture ===================
 
@@ -84,9 +85,13 @@ public class JobService {
     public JobDetailResponse update(Actor actor, Long id, JobRequest req) {
         Job job = findOwned(actor, id);
         ensureCanEdit(actor, job);
+        boolean wasScheduled = isScheduled(job);
         apply(job, req, actor.companyId());
         if (job.getStatus() == JobStatus.PUBLIEE) {
             ensureRequiredFields(job);       // une offre publiée doit rester complète
+            if (wasScheduled) {              // pas encore en ligne : la nouvelle date de programmation s'applique
+                job.setPublishedAt(publicationDate(job));
+            }
         }
         return toDetail(job, actor);
     }
@@ -110,7 +115,7 @@ public class JobService {
         switch (target) {
             case EN_ATTENTE_VALIDATION -> ensureRequiredFields(job);
             case PUBLIEE -> publish(job);
-            case CLOTUREE, POURVUE -> job.setClosedAt(LocalDateTime.now());
+            case CLOTUREE, POURVUE -> job.setClosedAt(clock.now());
             default -> { }
         }
         job.setStatus(target);
@@ -126,6 +131,7 @@ public class JobService {
         if (actor.isManager() && !job.getCreatedBy().getId().equals(actor.userId())) {
             throw new ForbiddenActionException("Un manager ne peut supprimer que ses propres brouillons");
         }
+        ensureOnTeam(actor, job);
         jobRepository.delete(job);
     }
 
@@ -137,14 +143,19 @@ public class JobService {
                     "Votre entreprise doit être validée par un administrateur de la plateforme avant de publier une offre");
         }
         ensureRequiredFields(job);
-        if (job.getDeadline() != null && job.getDeadline().isBefore(LocalDate.now())) {
+        if (job.getDeadline() != null && job.getDeadline().isBefore(clock.today())) {
             throw new BusinessException("La date limite est dépassée : modifiez-la avant de publier");
         }
         if (job.getPublishedAt() == null) {   // première publication ; une réouverture garde la date d'origine
-            LocalDateTime now = LocalDateTime.now();
-            job.setPublishedAt(job.getPublishAt() != null && job.getPublishAt().isAfter(now) ? job.getPublishAt() : now);
+            job.setPublishedAt(publicationDate(job));
         }
         job.setClosedAt(null);
+    }
+
+    /** Date de mise en ligne : la date programmée si elle est à venir, sinon maintenant. */
+    private LocalDateTime publicationDate(Job job) {
+        LocalDateTime now = clock.now();
+        return job.getPublishAt() != null && job.getPublishAt().isAfter(now) ? job.getPublishAt() : now;
     }
 
     private void ensureRequiredFields(Job job) {
@@ -163,18 +174,28 @@ public class JobService {
         if (!JobWorkflow.isEditable(job.getStatus())) {
             throw new BusinessException("Cette offre n'est plus modifiable");
         }
+        ensureOnTeam(actor, job);
         if (!canEdit(actor, job)) {
             throw new ForbiddenActionException("Un manager ne peut modifier que ses propres brouillons");
         }
     }
 
+    /** Hors administrateur, seule l'équipe de recrutement de l'offre peut la modifier ou changer son statut. */
+    private static void ensureOnTeam(Actor actor, Job job) {
+        if (!RecruiterApplicationService.visibleTo(actor, job)) {
+            throw new ForbiddenActionException(RecruiterApplicationService.NOT_ON_TEAM);
+        }
+    }
+
     private boolean canEdit(Actor actor, Job job) {
         if (!JobWorkflow.isEditable(job.getStatus())) return false;
+        if (!RecruiterApplicationService.visibleTo(actor, job)) return false;
         return !actor.isManager() || isOwnDraft(actor, job);
     }
 
     private boolean mayChange(Actor actor, Job job, JobStatus target) {
         if (!JobWorkflow.canMove(job.getStatus(), target)) return false;
+        if (!RecruiterApplicationService.visibleTo(actor, job)) return false;
         if (!actor.isManager()) return true;
         // un manager peut seulement soumettre son propre brouillon à validation
         return target == JobStatus.EN_ATTENTE_VALIDATION && isOwnDraft(actor, job);
@@ -266,13 +287,36 @@ public class JobService {
         return "%" + escaped + "%";
     }
 
-    private static boolean isScheduled(Job j) {
+    private boolean isScheduled(Job j) {
         return j.getStatus() == JobStatus.PUBLIEE && j.getPublishedAt() != null
-                && j.getPublishedAt().isAfter(LocalDateTime.now());
+                && j.getPublishedAt().isAfter(clock.now());
     }
 
     private static String fullName(User u) {
         return u.getFirstName() + " " + u.getLastName();
+    }
+
+    // =================== Suivre une offre ===================
+
+    /** Suivre (ou ne plus suivre) une offre : ses notifications arrivent alors comme à l'équipe qui la gère. */
+    @Transactional
+    public JobDetailResponse follow(Actor actor, Long id, boolean follow) {
+        Job job = findOwned(actor, id);
+        ensureOnTeam(actor, job);
+        if (follow) job.getFollowers().add(userRepository.getReferenceById(actor.userId()));
+        else job.getFollowers().removeIf(u -> u.getId().equals(actor.userId()));
+        return toDetail(job, actor);
+    }
+
+    private static boolean following(Job j, Actor actor) {
+        return j.getFollowers().stream().anyMatch(u -> u.getId().equals(actor.userId()));
+    }
+
+    /** Prévenu d'office : créateur de l'offre, manager désigné ou administrateur de l'entreprise. */
+    private static boolean autoNotified(Job j, Actor actor) {
+        return "ADMIN_ENTREPRISE".equals(actor.role())
+                || (j.getCreatedBy() != null && j.getCreatedBy().getId().equals(actor.userId()))
+                || (j.getManager() != null && j.getManager().getId().equals(actor.userId()));
     }
 
     private JobSummaryResponse toSummary(Job j, Actor actor) {
@@ -286,7 +330,7 @@ public class JobService {
                 j.getPublishedAt(), isScheduled(j), j.getViewsCount(),
                 fullName(j.getCreatedBy()), j.getUpdatedAt(),
                 canEdit(actor, j), transitions, j.getModeratedAt(), j.getModerationReason(),
-                RecruiterApplicationService.visibleTo(actor, j));
+                RecruiterApplicationService.visibleTo(actor, j), following(j, actor), autoNotified(j, actor));
     }
 
     private JobDetailResponse toDetail(Job j, Actor actor) {
@@ -309,6 +353,7 @@ public class JobService {
                 j.getViewsCount(), new ArrayList<>(j.getSkills()),
                 j.getManager() == null ? null : new PersonRef(j.getManager().getId(), fullName(j.getManager())),
                 evaluators, fullName(j.getCreatedBy()), j.getCreatedAt(), j.getUpdatedAt(),
-                canEdit(actor, j), transitions, j.getModeratedAt(), j.getModerationReason());
+                canEdit(actor, j), transitions, j.getModeratedAt(), j.getModerationReason(),
+                following(j, actor), autoNotified(j, actor), RecruiterApplicationService.visibleTo(actor, j));
     }
 }

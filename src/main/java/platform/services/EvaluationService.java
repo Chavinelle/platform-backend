@@ -171,7 +171,7 @@ public class EvaluationService {
         Application app = e.getApplication();
         User evaluator = e.getEvaluator();
         // RG10 : ni note ni avis dans la notification
-        notifications.notify(NotificationType.EVALUATION_SOUMISE, NotificationService.recruitmentTeam(app.getJob()), actor.userId(),
+        notifications.notify(NotificationType.EVALUATION_SOUMISE, notifications.recruitmentTeam(app.getJob()), actor.userId(),
                 "Évaluation de " + NotificationService.candidateName(app) + " soumise",
                 "Par " + evaluator.getFirstName() + " " + evaluator.getLastName() + ".",
                 NotificationService.companyLink(app), null);

@@ -145,6 +145,6 @@ docs/                              documentation
 - Le jeton est conservé dans le stockage local du navigateur : une politique CSP stricte doit être définie par le
   serveur web qui sert le frontend.
 - Non réalisé : alertes emploi par e-mail, changement de mot de passe depuis le profil (seule la réinitialisation par
-  code existe), export de ses données par le candidat, statistiques globales du super administrateur, fonctions
+  code existe), export de ses données par le candidat, fonctions
   avancées du module M14 (IA, multilingue, PWA, mode sombre). Détail dans [docs/TRACABILITE.md](docs/TRACABILITE.md).
 - Les comptes créés par invitation n'enregistrent pas de date d'acceptation des conditions d'utilisation.

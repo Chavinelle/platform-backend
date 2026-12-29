@@ -7,6 +7,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import platform.dto.request.InterviewCancelRequest;
 import platform.dto.request.InterviewOutcomeRequest;
+import platform.dto.request.InterviewParticipantsRequest;
 import platform.dto.request.InterviewReportRequest;
 import platform.dto.request.InterviewRequest;
 import platform.dto.request.InterviewRescheduleRequest;
@@ -52,6 +53,14 @@ public class InterviewController {
     public InterviewView reschedule(@AuthenticationPrincipal CustomUserDetails u, @PathVariable Long applicationId,
                                     @PathVariable Long interviewId, @Valid @RequestBody InterviewRescheduleRequest request) {
         return service.reschedule(Actor.of(u), applicationId, interviewId, request);
+    }
+
+    /** Équipe de l'entretien seule (créneau et candidat inchangés). 409 si conflit d'horaire pour une personne ajoutée. */
+    @PutMapping("/{interviewId}/participants")
+    public InterviewView updateParticipants(@AuthenticationPrincipal CustomUserDetails u, @PathVariable Long applicationId,
+                                            @PathVariable Long interviewId,
+                                            @Valid @RequestBody InterviewParticipantsRequest request) {
+        return service.updateParticipants(Actor.of(u), applicationId, interviewId, request);
     }
 
     @PostMapping("/{interviewId}/cancel")

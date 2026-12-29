@@ -174,6 +174,39 @@ public class InterviewMailer {
         sendAfterCommit(mails);
     }
 
+    /** Changement d'équipe : invitation pour les personnes ajoutées, annulation pour les personnes retirées. */
+    public void sendTeamChanged(Interview i, Set<User> added, Set<User> removed) {
+        Job job = i.getApplication().getJob();
+        CandidateProfile c = i.getApplication().getCandidate();
+        String candidateName = c.getFirstName() + " " + c.getLastName();
+        String applicationLink = frontendUrl + "/recruteur/candidatures/" + i.getApplication().getId();
+        String teamSummary = "Entretien – " + candidateName + " – " + job.getTitle();
+        String when = i.getStartsAt().format(WHEN);
+        List<Mail> mails = new ArrayList<>();
+
+        EmailService.Attachment teamIcs = ics(i, teamSummary, "Fiche candidature : " + applicationLink);
+        for (User p : added) {
+            String body = """
+                    Bonjour %s,
+
+                    Vous êtes ajouté·e à l'entretien de %s pour le poste « %s ».
+
+                    %s
+                    Fiche de la candidature : %s""".formatted(
+                    p.getFirstName(), candidateName, job.getTitle(), details(i, false), applicationLink);
+            mails.add(new Mail(p.getEmail(), "Entretien – vous y participez – " + candidateName + " – " + job.getTitle(),
+                    body, teamIcs));
+        }
+        EmailService.Attachment removedIcs = ics(i, teamSummary, null, true);
+        for (User p : removed) {
+            mails.add(new Mail(p.getEmail(), "Entretien – vous n'y participez plus – " + candidateName,
+                    "Bonjour " + p.getFirstName() + ",\n\nVous ne participez plus à l'entretien de " + candidateName
+                            + " (" + job.getTitle() + "), prévu le " + when
+                            + ".\nLe fichier joint le retire de votre agenda.", removedIcs));
+        }
+        sendAfterCommit(mails);
+    }
+
     /** Annulation par l'entreprise ; le motif interne n'est jamais envoyé au candidat (RG7). */
     public void sendCancelled(Interview i, String candidateMessage) {
         Job job = i.getApplication().getJob();

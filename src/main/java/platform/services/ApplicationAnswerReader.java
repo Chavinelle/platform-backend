@@ -10,7 +10,10 @@ import platform.enums.QuestionType;
 
 import java.util.List;
 
-/** Relit une réponse enregistrée : un choix multiple est stocké sous forme de tableau JSON. */
+/**
+ * Relit une réponse enregistrée pour l'afficher : un choix multiple est stocké sous forme de tableau JSON,
+ * une réponse oui/non sous la forme OUI ou NON (affichée « Oui » ou « Non »).
+ */
 @Component
 @RequiredArgsConstructor
 public class ApplicationAnswerReader {
@@ -25,6 +28,10 @@ public class ApplicationAnswerReader {
             } catch (JsonProcessingException e) {
                 return List.of(a.getAnswerText());
             }
+        }
+        if (a.getQuestionType() == QuestionType.OUI_NON) {
+            if ("OUI".equals(a.getAnswerText())) return List.of("Oui");
+            if ("NON".equals(a.getAnswerText())) return List.of("Non");
         }
         return List.of(a.getAnswerText());
     }

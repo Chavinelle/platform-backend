@@ -55,8 +55,11 @@ public class InterviewReportService {
             throw new BusinessException("Issue invalide : réalisé ou absent");
         }
         Interview i = find(actor, applicationId, interviewId);
-        if (!RecruiterApplicationService.canManage(actor) && !isParticipant(i, actor.userId())) {
-            throw new ForbiddenActionException("Seuls les RH et les participants peuvent clôturer cet entretien");
+        // seuls ceux qui y étaient peuvent dire s'il a eu lieu ; les RH ne prennent le relais
+        // que si plus aucun participant n'est actif
+        boolean fallback = RecruiterApplicationService.canManage(actor) && InterviewService.noActiveParticipant(i);
+        if (!isParticipant(i, actor.userId()) && !fallback) {
+            throw new ForbiddenActionException("Seuls les participants de l'entretien peuvent indiquer s'il a eu lieu");
         }
         if (!i.getVersion().equals(req.version())) {
             throw new ConflictException("L'entretien vient d'être modifié. Vérifiez la situation avant de recommencer.");

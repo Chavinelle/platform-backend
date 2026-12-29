@@ -14,6 +14,7 @@ import platform.enums.NotificationType;
 import platform.enums.UserStatus;
 import platform.repositories.NotificationPreferenceRepository;
 import platform.repositories.NotificationRepository;
+import platform.repositories.UserRepository;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -51,6 +52,7 @@ public class NotificationService {
     private final NotificationPreferenceRepository preferenceRepository;
     private final EmailService emailService;
     private final AppClock clock;
+    private final UserRepository userRepository;
 
     @org.springframework.beans.factory.annotation.Value("${platform.frontend-url:http://localhost:4200}")
     private String frontendUrl;
@@ -125,11 +127,22 @@ public class NotificationService {
 
     // =================== Destinataires et liens usuels ===================
 
-    /** Équipe responsable d'une offre : son auteur et son manager. */
-    public static Set<User> recruitmentTeam(Job job) {
+    /**
+     * Équipe prévenue des événements d'une offre (nouvelle candidature, message, évaluation…) :
+     * la personne qui l'a créée, le manager désigné, les membres qui la suivent,
+     * et les administrateurs de l'entreprise, qui supervisent tous les recrutements.
+     * Chacun peut couper un type d'événement dans ses préférences ; l'auteur de l'action est exclu par {@link #notify}.
+     */
+    public Set<User> recruitmentTeam(Job job) {
         Set<User> team = new LinkedHashSet<>();
         if (job.getCreatedBy() != null) team.add(job.getCreatedBy());
         if (job.getManager() != null) team.add(job.getManager());
+        job.getFollowers().stream()      // un abonné sorti de l'équipe ne reçoit plus rien
+                .filter(u -> RecruiterApplicationService.canAccess(u, job))
+                .forEach(team::add);
+        userRepository.findByCompanyIdOrderByCreatedAtAsc(job.getCompany().getId()).stream()
+                .filter(u -> u.getStatus() == UserStatus.ACTIF && "ADMIN_ENTREPRISE".equals(u.getRole().getName()))
+                .forEach(team::add);
         return team;
     }
 

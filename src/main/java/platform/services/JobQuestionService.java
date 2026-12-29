@@ -134,6 +134,9 @@ public class JobQuestionService {
             throw new BusinessException(
                     "Les questions ne peuvent plus être modifiées une fois l'offre publiée");
         }
+        if (!RecruiterApplicationService.visibleTo(actor, job)) {
+            throw new ForbiddenActionException(RecruiterApplicationService.NOT_ON_TEAM);
+        }
         if (actor.isManager()
                 && !(status == JobStatus.BROUILLON && job.getCreatedBy().getId().equals(actor.userId()))) {
             throw new ForbiddenActionException("Un manager ne peut modifier que ses propres brouillons");

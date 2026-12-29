@@ -12,8 +12,8 @@ import platform.enums.EmailTemplateType;
 import java.util.Map;
 
 /**
- * Message de rejet envoyé au candidat (RG6).
- * Le texte proposé vient du modèle « Réponse négative » de l'entreprise (8.3), ou du texte par défaut ;
+ * Message envoyé au candidat lors d'une décision : rejet (RG6) ou embauche.
+ * Le texte proposé vient du modèle de l'entreprise (8.3 : « Réponse négative » ou « Annonce d'embauche »), ou du texte par défaut ;
  * le recruteur peut encore le modifier avant l'envoi.
  * Variables remplacées pour chaque candidat : {prenom} (ou {prénom}), {nom}, {poste}, {entreprise}.
  */
@@ -26,7 +26,11 @@ public class RejectionMessageService {
 
     /** Message prêt à envoyer à un candidat précis (variables remplacées). */
     public CandidateMessageResponse defaultMessage(Application a) {
-        EmailTemplateService.Rendered r = templates.render(EmailTemplateType.REJET, a, Map.of());
+        return defaultMessage(a, EmailTemplateType.REJET);
+    }
+
+    public CandidateMessageResponse defaultMessage(Application a, EmailTemplateType type) {
+        EmailTemplateService.Rendered r = templates.render(type, a, Map.of());
         return new CandidateMessageResponse(a.getCandidate().getUser().getEmail(), r.subject(), r.body());
     }
 
@@ -44,7 +48,11 @@ public class RejectionMessageService {
 
     /** Texte du modèle de l'entreprise, variables non remplacées. */
     public String defaultBody(Job job) {
-        return templates.raw(EmailTemplateType.REJET, job.getCompany().getId()).body();
+        return defaultBody(job, EmailTemplateType.REJET);
+    }
+
+    public String defaultBody(Job job, EmailTemplateType type) {
+        return templates.raw(type, job.getCompany().getId()).body();
     }
 
     /**
@@ -52,8 +60,12 @@ public class RejectionMessageService {
      * un rejet annulé (erreur, conflit) n'envoie jamais de message.
      */
     public void sendAfterCommit(Application a, String body) {
+        sendAfterCommit(a, body, EmailTemplateType.REJET);
+    }
+
+    public void sendAfterCommit(Application a, String body, EmailTemplateType type) {
         String to = a.getCandidate().getUser().getEmail();
-        String subject = EmailTemplateService.fill(templates.raw(EmailTemplateType.REJET, a.getJob().getCompany().getId()).subject(),
+        String subject = EmailTemplateService.fill(templates.raw(type, a.getJob().getCompany().getId()).subject(),
                 EmailTemplateService.common(a));
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override

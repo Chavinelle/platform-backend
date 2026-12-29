@@ -4,7 +4,7 @@
 > Détail des corps de requête et des réponses : **Swagger UI** sur `/app/swagger-ui.html`
 > (désactivé en production sauf `API_DOCS_ENABLED=true`).
 
-**206 endpoints**, tous préfixés par `/app` (contexte du serveur). Authentification : en-tête
+**210 endpoints**, tous préfixés par `/app` (contexte du serveur). Authentification : en-tête
 `Authorization: Bearer <jeton>` obtenu par `POST /api/auth/login`, sauf pour les routes publiques.
 
 | Code | Signification |
@@ -144,6 +144,8 @@ Rôle requis : ADMIN_ENTREPRISE, RECRUTEUR, MANAGER (selon l'action).
 | POST | `/api/company/applications/{id}/messages` | M9 | Envoyer un message au candidat |
 | PUT | `/api/company/applications/{id}/rating` | M5 | Noter la candidature (1 à 5 étoiles) |
 | GET | `/api/company/applications/{id}/rejection-message` | M5 | Message de rejet par défaut, à afficher (et modifier) avant de rejeter. |
+| POST | `/api/company/applications/{id}/reopen` | M5 | Rouvre une candidature rejetée : retour à l'étape où elle était avant le rejet (motif obligatoire). |
+| GET | `/api/company/applications/{id}/sheet` | M5 | « Fiche candidat » en PDF : candidature et profil complet (utile sans CV). |
 | PUT | `/api/company/applications/{id}/stage` | M5 | Changer d'étape (historisé, RG5 ; rejet avec message au candidat, RG6) |
 | PUT | `/api/company/applications/{id}/tags` | M5 | Étiquettes de la candidature |
 | GET | `/api/company/banner` | M3 | Bannière de l'entreprise |
@@ -247,6 +249,7 @@ Rôle requis : SUPER_ADMIN.
 | POST | `/api/admin/referentials/{kind}/{id}/archive` | M12 | Archiver une valeur (plus proposée, données conservées) |
 | POST | `/api/admin/referentials/{kind}/{id}/restore` | M12 | Réactiver une valeur archivée |
 | GET | `/api/admin/reports` | M12 | Signalements regroupés par offre (`open=true` : seulement ceux à traiter). |
+| GET | `/api/admin/stats` | M12 | Statistiques globales de la plateforme (M11) : 90 derniers jours par défaut, 366 jours au maximum. |
 | GET | `/api/admin/users` | M12 | Liste des comptes (recherche, rôle, statut, pagination) |
 | POST | `/api/admin/users/{id}/erase` | M12 | Droit à l'effacement d'un candidat, sur demande reçue hors plateforme (11.8) : définitif. |
 | PUT | `/api/admin/users/{id}/status` | M12 | Suspendre, fermer ou réactiver un compte (motif facultatif, e-mail à la personne) |
@@ -264,3 +267,4 @@ Rôle requis : tout utilisateur connecté.
 | POST | `/api/notifications/read-all` | M9 | Tout marquer comme lu |
 | GET | `/api/notifications/unread-count` | M9 | Compteur de la cloche, interrogé régulièrement : réponse minimale. |
 | POST | `/api/notifications/{id}/read` | M9 | Marquer une notification comme lue |
+| POST | `/api/session/refresh` |  | Session glissante : nouveau jeton et rôle actuel du compte, demandés par l'application tant que l'utilisateur est actif. |

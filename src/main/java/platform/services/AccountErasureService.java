@@ -256,7 +256,7 @@ public class AccountErasureService {
         h.setReason("Compte du candidat supprimé (droit à l'effacement)");
         em.persist(h);
 
-        notifications.notify(NotificationType.CANDIDATURE_RETIREE, NotificationService.recruitmentTeam(a.getJob()), u.getId(),
+        notifications.notify(NotificationType.CANDIDATURE_RETIREE, notifications.recruitmentTeam(a.getJob()), u.getId(),
                 "Candidature retirée : compte du candidat supprimé",
                 "Poste « " + a.getJob().getTitle() + " »", NotificationService.companyLink(a), null);
     }

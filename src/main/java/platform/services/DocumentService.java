@@ -78,6 +78,35 @@ public class DocumentService {
         }
     }
 
+    /**
+     * Ajoute aux documents du candidat un PDF généré par la plateforme (ex. CV créé depuis le profil).
+     * Mêmes règles qu'un envoi : nombre maximal de documents, premier CV = CV par défaut.
+     */
+    @Transactional
+    public DocumentResponse saveGenerated(Long userId, byte[] pdf, String fileName, DocumentType type) {
+        CandidateProfile profile = profile(userId);
+        if (documentRepository.countByProfileId(profile.getId()) >= MAX_DOCUMENTS) {
+            throw new BusinessException("Nombre maximal de documents atteint (" + MAX_DOCUMENTS
+                    + ") : supprimez un document avant d'en ajouter un.");
+        }
+        String storedName = storage.storeBytes(pdf, FOLDER, FileKind.PDF);
+        Document doc = new Document();
+        doc.setProfile(profile);
+        doc.setDocType(type);
+        doc.setOriginalName(safeName(fileName));
+        doc.setStoredName(storedName);
+        doc.setContentType(FileKind.PDF.mimeType());
+        doc.setSizeBytes(pdf.length);
+        doc.setDefaultDocument(type == DocumentType.CV
+                && !documentRepository.existsByProfileIdAndDocTypeAndDefaultDocumentTrue(profile.getId(), DocumentType.CV));
+        try {
+            return toResponse(documentRepository.save(doc));
+        } catch (RuntimeException e) {
+            storage.delete(FOLDER, storedName);
+            throw e;
+        }
+    }
+
     // ===================== NOUVEAU =====================
 
     @Transactional(readOnly = true)

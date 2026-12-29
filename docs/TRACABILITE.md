@@ -145,7 +145,7 @@ inactifs ne sont pas encore anonymisés automatiquement après une durée légal
 | Délai de réponse moyen, performance par recruteur | ✗ | |
 | Exports PDF et Excel des rapports | ✅ | `StatsReportService` · `test_04` |
 | Candidat : candidatures par statut, favoris, entretiens à venir | ✅ | `CandidateDashboardService` · `test_03` |
-| Super administrateur : statistiques globales de la plateforme | ✗ | |
+| Super administrateur : statistiques globales de la plateforme | ✅ | `PlatformStatsService` · `test_15` |
 
 ### M12 – Administration
 | Fonctionnalité | État | Où |
@@ -188,5 +188,5 @@ inactifs ne sont pas encore anonymisés automatiquement après une durée légal
 - **Le produit minimum viable du cahier des charges** (section 10.1 : M1, M2, M3, M4, M5, M6, M7, M9, M11, M12) est
   couvert, ainsi que M8 (tests et évaluations) et M10 (vivier), présentés comme secondaires.
 - **Restent à faire** : alertes emploi, changement du mot de passe depuis le profil, export des données du candidat,
-  statistiques globales et performance par recruteur, alerte sur les candidatures bloquées, anonymisation automatique
+  performance par recruteur, alerte sur les candidatures bloquées, anonymisation automatique
   des comptes inactifs, et les options avancées de M14. Ce sont des perspectives naturelles pour la suite du projet.

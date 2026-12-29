@@ -15,4 +15,8 @@ public record JobSummaryResponse(
         boolean editable, List<JobStatus> allowedTransitions,
         LocalDateTime moderatedAt, String moderationReason,
         /** Le membre connecté peut ouvrir les candidatures (faux pour un manager non assigné à l'offre). */
-        boolean applicationsVisible) {}
+        boolean applicationsVisible,
+        /** Le membre suit l'offre (« Suivre cette offre »). */
+        boolean following,
+        /** Prévenu d'office des événements de l'offre (créateur, manager désigné, administrateur). */
+        boolean autoNotified) {}
