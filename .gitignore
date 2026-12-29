@@ -50,3 +50,4 @@ docs/guide-code/.cache/
 __pycache__/
 /src/main/resources/application-prod.properties
 /.env.example
+/.dockerignore
